@@ -58,6 +58,7 @@ final class Mailbox implements AutoCloseable {
     // On Windows an open destination can deny replacement; a locked source can
     // produce a plain FileSystemException. Stay on the mailbox worker to keep
     // revisions in order and the old JSON readable throughout the retry window.
+    @SuppressWarnings("BusyWait") // bounded blocking backoff, not a spin loop
     private static void replace(Path temp, Path target) throws IOException {
         for (int delay = 10; ; delay *= 2) {
             try {
