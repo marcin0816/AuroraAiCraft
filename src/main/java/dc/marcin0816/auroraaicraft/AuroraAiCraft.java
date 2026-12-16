@@ -1,4 +1,4 @@
-package dc.marcin0816.AiMcpPlugin.aiMcpPlugin;
+package dc.marcin0816.auroraaicraft;
 
 import com.google.gson.JsonObject;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -25,9 +25,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-import static dc.marcin0816.AiMcpPlugin.aiMcpPlugin.Plan.require;
+import static dc.marcin0816.auroraaicraft.Plan.require;
 
-public final class AiMcpPlugin extends JavaPlugin implements Listener {
+public final class AuroraAiCraft extends JavaPlugin implements Listener {
     private UUID owner;
     private World world;
     private Studio studio;
@@ -167,7 +167,7 @@ public final class AiMcpPlugin extends JavaPlugin implements Listener {
 
     private void say(String text) {
         Player p = designer;
-        if (p != null) p.sendMessage(Component.text("◆ Studio ", NamedTextColor.AQUA)
+        if (p != null) p.sendMessage(Component.text("◆ " + getName() + " ", NamedTextColor.AQUA)
                 .append(Component.text(text, NamedTextColor.WHITE)));
     }
 

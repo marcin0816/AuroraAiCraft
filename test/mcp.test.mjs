@@ -17,14 +17,14 @@ function sandbox(t) {
 
 test('a relocated bridge uses its own plugin directory regardless of OpenCode cwd', t => {
     const root = sandbox(t);
-    const plugin = path.join(root, 'Serwer testowy', 'plugins', 'AiMcpPlugin');
+    const plugin = path.join(root, 'Serwer testowy', 'plugins', 'AuroraAiCraft');
     fs.mkdirSync(plugin, {recursive: true});
     const copy = path.join(plugin, 'mcp.mjs');
     fs.copyFileSync(source, copy);
     const check = () => execFileSync(process.execPath, [copy, '--check'], {
         cwd: root, encoding: 'utf8', env: {...process.env, STUDIO_DIR: ''}
     }).trim();
-    assert.equal(check(), path.join(os.homedir(), 'Desktop', 'SpawnStudio', 'plugins', 'AiMcpPlugin'));
+    assert.equal(check(), path.join(os.homedir(), 'Desktop', 'SpawnStudio', 'plugins', 'AuroraAiCraft'));
     fs.writeFileSync(path.join(plugin, 'config.yml'), 'world: test');
     assert.equal(check(), plugin);
 });

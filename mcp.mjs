@@ -19,8 +19,8 @@ function install() {
         : (windows ? '{env:USERPROFILE}' : '{env:HOME}') + '/' + relative.split(path.sep).join('/');
     if (windows) {
         // npm installs opencode.cmd on Windows. Pass paths with spaces as a single argument.
-        execFileSync('cmd.exe', ['/d', '/s', '/c', 'opencode mcp add spawnstudio --global -- node "%AIMCP_ENTRY%"'], {
-            windowsVerbatimArguments: true, stdio: 'inherit', env: {...process.env, AIMCP_ENTRY: script}
+        execFileSync('cmd.exe', ['/d', '/s', '/c', 'opencode mcp add spawnstudio --global -- node "%AURORAAICRAFT_ENTRY%"'], {
+            windowsVerbatimArguments: true, stdio: 'inherit', env: {...process.env, AURORAAICRAFT_ENTRY: script}
         });
     } else {
         execFileSync('opencode', ['mcp', 'add', 'spawnstudio', '--global', '--', 'node', script], {stdio: 'inherit'});
@@ -35,7 +35,7 @@ if (process.argv[2] === '--install') {
 function dataFolder() {
     if (process.env.STUDIO_DIR) return path.resolve(process.env.STUDIO_DIR);
     if (fs.existsSync(path.join(here, 'config.yml'))) return here;
-    const plugin = path.join('plugins', 'AiMcpPlugin');
+    const plugin = path.join('plugins', 'AuroraAiCraft');
     if (fs.existsSync(path.join(here, plugin))) return path.join(here, plugin);
     // For a standalone development copy, look under the current OS user's desktop.
     return path.join(homedir(), 'Desktop', 'SpawnStudio', plugin);
@@ -197,7 +197,7 @@ function call(name, args) {
         watch: subscriptions.size > 0 || !!(live && state.listener),
         plans: fs.readdirSync(dir('plans')).filter(p => p.endsWith('.json'))
     };
-    if (!live) throw Error('Uruchom serwer Paper z AiMcpPlugin i sprawdź STUDIO_DIR.');
+    if (!live) throw Error('Uruchom serwer Paper z AuroraAiCraft i sprawdź STUDIO_DIR.');
     const id = randomUUID();
     return new Promise((resolve, reject) => {
         const request = dir('requests', id + '.json');
@@ -232,7 +232,7 @@ async function handle({method, params = {}, id}) {
     switch (method) {
         case 'server/discover':
             return result(id, {
-                _meta: {'io.modelcontextprotocol/serverInfo': {name: 'SpawnStudio', version: '1.0.0'}},
+                _meta: {'io.modelcontextprotocol/serverInfo': {name: 'AuroraAiCraft', version: '1.0.1'}},
                 supportedVersions: ['2026-07-28'],
                 capabilities: {tools: {}, extensions: {'io.modelcontextprotocol/events': {}}}
             });

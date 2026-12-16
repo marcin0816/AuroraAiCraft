@@ -1,7 +1,7 @@
-name: AiMcpPlugin
+name: AuroraAiCraft
 version: '${version}'
 description: Local live building, owner feedback and MCP events for a Paper studio.
 authors: [marcin0816]
-main: dc.marcin0816.AiMcpPlugin.aiMcpPlugin.AiMcpPlugin
+main: dc.marcin0816.auroraaicraft.AuroraAiCraft
 api-version: '26.4'
 load: POSTWORLD

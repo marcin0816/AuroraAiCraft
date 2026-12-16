@@ -1,4 +1,4 @@
-package dc.marcin0816.AiMcpPlugin.aiMcpPlugin;
+package dc.marcin0816.auroraaicraft;
 
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;

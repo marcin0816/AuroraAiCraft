@@ -1,4 +1,4 @@
-package dc.marcin0816.AiMcpPlugin.aiMcpPlugin;
+package dc.marcin0816.auroraaicraft;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -16,7 +16,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-import static dc.marcin0816.AiMcpPlugin.aiMcpPlugin.Plan.require;
+import static dc.marcin0816.auroraaicraft.Plan.require;
 
 /**
  * Private file mailbox: no remote console, HTTP listener or player-controlled file paths.
@@ -28,12 +28,12 @@ final class Mailbox implements AutoCloseable {
     private final String boot = UUID.randomUUID().toString();
     private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
     private final Path root;
-    private final AiMcpPlugin plugin;
+    private final AuroraAiCraft plugin;
     private final Gson gson = new Gson();
     private long lastEvent;
     private volatile long listener;
 
-    Mailbox(AiMcpPlugin plugin) throws IOException {
+    Mailbox(AuroraAiCraft plugin) throws IOException {
         this.plugin = plugin;
         root = plugin.getDataFolder().toPath();
         for (String name : new String[]{"events", "requests", "replies", "plans"})

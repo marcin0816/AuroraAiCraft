@@ -1,4 +1,4 @@
-package dc.marcin0816.AiMcpPlugin.aiMcpPlugin;
+package dc.marcin0816.auroraaicraft;
 
 import com.google.gson.JsonObject;
 import org.bukkit.Bukkit;
@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 import java.util.*;
 import java.util.function.Consumer;
 
-import static dc.marcin0816.AiMcpPlugin.aiMcpPlugin.Plan.require;
+import static dc.marcin0816.auroraaicraft.Plan.require;
 
 /**
  * All world access, including undo, stays on the Paper thread.

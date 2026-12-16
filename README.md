@@ -1,27 +1,31 @@
-# AiMcpPlugin
+# AuroraAiCraft
 
 Budowanie na żywo w Minecraft Java Edition z asystentem w OpenCode. Wskaż blok celownikiem i napisz np. **„Zmień to obramowanie na ciemny pryzmaryn”**. Plugin zatrzyma bieżący etap i przekaże wiadomość, pozycję gracza oraz wskazany blok. Poprawkę możesz obejrzeć, cofnąć i dopiero wtedy wznowić budowę.
 
 **Paper 26.4 · Java 25 · Node.js 24 · OpenCode V2**
 
-[Pobierz JAR](https://github.com/marcin0816/AiMcpPlugin/releases/latest) · [Konfiguracja](src/main/resources/config.yml) · [Przykładowy plan](src/main/resources/plans/aurora.json)
+[Pobierz JAR](https://github.com/marcin0816/AuroraAiCraft/releases/latest) · [Konfiguracja](src/main/resources/config.yml) · [Przykładowy plan](src/main/resources/plans/aurora.json)
 
 ![Aurora — demonstracyjny projekt zbudowany przez plugin na Paper 26.4](docs/aurora.jpg)
 
 ## Instalacja
 
-1. Włóż `AiMcpPlugin-1.0.jar` bezpośrednio do `plugins/` na serwerze Paper. Uruchom serwer raz. Plugin wypakuje `config.yml`, `mcp.mjs` i `plans/aurora.json` do `plugins/AiMcpPlugin/`. Przy pustym UUID połączenie pozostanie wyłączone.
-2. W `plugins/AiMcpPlugin/config.yml` wpisz UUID uprawnionego gracza, nazwę załadowanego świata i wysokość **bloku** powierzchni. Wybierz pusty obszar w świecie przeznaczonym do budowania. Uruchom Paper ponownie.
+1. Włóż `AuroraAiCraft-1.0.1.jar` bezpośrednio do `plugins/` na serwerze Paper. Uruchom serwer raz. Plugin wypakuje `config.yml`, `mcp.mjs` i `plans/aurora.json` do `plugins/AuroraAiCraft/`. Przy pustym UUID połączenie pozostanie wyłączone.
+2. W `plugins/AuroraAiCraft/config.yml` wpisz UUID uprawnionego gracza, nazwę załadowanego świata i wysokość **bloku** powierzchni. Wybierz pusty obszar w świecie przeznaczonym do budowania. Uruchom Paper ponownie.
 3. Na tym samym komputerze, w katalogu serwera, wykonaj:
 
    ```sh
-   node plugins/AiMcpPlugin/mcp.mjs --install
+   node plugins/AuroraAiCraft/mcp.mjs --install
    opencode mcp list
    ```
 
    Instalator rejestruje `spawnstudio` w ustawieniach bieżącego użytkownika przez CLI OpenCode. W projekcie nie trzeba tworzyć `opencode.json`. Skrypt działa bez `npm install`. Po przeniesieniu serwera ponownie wykonaj `--install`.
 
 4. Wejdź do właściwego świata. `/ai start` buduje demonstracyjny projekt **Aurora** nawet bez asystenta. Zostaw na niego wolne miejsce: X od −27 do 27, Z od −25 do 32, wysokość od −1 do 30 względem punktu środkowego. Do rozmowy na żywo włącz nasłuch w jednej sesji OpenCode.
+
+### Aktualizacja z 1.0
+
+Zatrzymaj Paper, przenieś poprzedni JAR poza `plugins/` i zmień nazwę dotychczasowego katalogu danych na `plugins/AuroraAiCraft/`. Przenieś stary `mcp.mjs` do kopii zapasowej, zachowując `config.yml`, plany i historię wiadomości. Włóż nowy JAR do `plugins/`, uruchom Paper i ponownie wykonaj `--install` z kroku 3. Nazwa połączenia `spawnstudio` oraz komendy `/ai` pozostają takie same.
 
 ### Czat na żywo
 
@@ -58,15 +62,15 @@ studio-mode: false
 
 `studio-mode: true` służy do prywatnego świata kreatywnego. Ustawia pogodny dzień, zatrzymuje upływ czasu, pogodę, losowe ticki i naturalne pojawianie się mobów. Przy pierwszym wejściu gracza ustawia punkt widokowy. Do działania pluginu nie potrzeba WorldEdit ani uprawnień operatora.
 
-Użyj `online-mode=true`. Lokalny tryb testowy offline jest dopuszczany tylko na `127.0.0.1`. Przekazywanie czatu dotyczy jednego UUID w jednym świecie. Wiadomości zapisują się w `plugins/AiMcpPlugin/events/` i po włączeniu nasłuchu trafiają do sesji AI. Pliki można usunąć po zakończeniu sesji. Cofanie obejmuje do sześciu serii zmian w pamięci, do restartu serwera. Pomija bloki zmienione później na inny stan.
+Użyj `online-mode=true`. Lokalny tryb testowy offline jest dopuszczany tylko na `127.0.0.1`. Przekazywanie czatu dotyczy jednego UUID w jednym świecie. Wiadomości zapisują się w `plugins/AuroraAiCraft/events/` i po włączeniu nasłuchu trafiają do sesji AI. Pliki można usunąć po zakończeniu sesji. Cofanie obejmuje do sześciu serii zmian w pamięci, do restartu serwera. Pomija bloki zmienione później na inny stan.
 
 ### Lokalizacja plików
 
-`node plugins/AiMcpPlugin/mcp.mjs --check` wypisuje używany katalog. Skrypt odczytuje kolejno `STUDIO_DIR`, katalog obok skryptu zawierający `config.yml`, a następnie `plugins/AiMcpPlugin` obok skryptu. Kopia deweloperska może też znaleźć `Desktop/SpawnStudio/plugins/AiMcpPlugin` w katalogu domowym aktualnego użytkownika. Nie trzeba wpisywać nazwy konta systemowego.
+`node plugins/AuroraAiCraft/mcp.mjs --check` wypisuje używany katalog. Skrypt odczytuje kolejno `STUDIO_DIR`, katalog obok skryptu zawierający `config.yml`, a następnie `plugins/AuroraAiCraft` obok skryptu. Kopia deweloperska może też znaleźć `Desktop/SpawnStudio/plugins/AuroraAiCraft` w katalogu domowym aktualnego użytkownika. Nie trzeba wpisywać nazwy konta systemowego.
 
 ## Własny projekt
 
-Zapisz poniższy przykład jako `plugins/AiMcpPlugin/plans/lampa.json`. Poproś asystenta o uruchomienie `plan` z nazwą `lampa`.
+Zapisz poniższy przykład jako `plugins/AuroraAiCraft/plans/lampa.json`. Poproś asystenta o uruchomienie `plan` z nazwą `lampa`.
 
 ```json
 {
@@ -90,4 +94,4 @@ mvn clean package
 node --test test/mcp.test.mjs
 ```
 
-Wynik: `target/AiMcpPlugin-1.0.jar`. Plugin wykonuje operacje świata na głównym wątku Paper. Most korzysta z lokalnego stdio MCP `2026-07-28` oraz plików JSON w katalogu pluginu. Nie wymaga RCON, dodatkowego portu ani klucza API w konfiguracji Paper.
+Wynik: `target/AuroraAiCraft-1.0.1.jar`. Plugin wykonuje operacje świata na głównym wątku Paper. Most korzysta z lokalnego stdio MCP `2026-07-28` oraz plików JSON w katalogu pluginu. Nie wymaga RCON, dodatkowego portu ani klucza API w konfiguracji Paper.
