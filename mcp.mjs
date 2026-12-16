@@ -65,6 +65,20 @@ const object = (properties = {}, required = []) => ({
 });
 const string = {type: 'string'};
 const int = {type: 'integer'};
+const contents = object({
+    items: {
+        type: 'array', minItems: 1, maxItems: 27,
+        items: object({
+            slot: {...int, minimum: 0, maximum: 26},
+            item: string,
+            count: {...int, minimum: 1, maximum: 64}
+        }, ['slot', 'item'])
+    }
+}, ['items']);
+const spawner = object({
+    mob: {type: 'string', enum: ['pig', 'cow', 'sheep', 'chicken', 'rabbit', 'mooshroom',
+        'goat', 'horse', 'donkey', 'llama', 'camel', 'bee']}
+}, ['mob']);
 const tool = (name, description, properties = {}, required = []) => ({
     name,
     description,
@@ -73,7 +87,7 @@ const tool = (name, description, properties = {}, required = []) => ({
 const tools = [
     tool('status', 'Stan pracowni, postęp, pozycja i wskazany blok. Współrzędne są względne wobec origin: poziom gruntu = 0.'),
     tool('notes', 'Ostatnie uwagi gracza z Minecrafta. Dotyczą wyłącznie budowli w pracowni.', {after: string}),
-    tool('say', 'Odpowiedz graczowi w grze w jego języku. Dla wstępnej odpowiedzi przed dalszą pracą ustaw thinking=true. Przy końcowej odpowiedzi pomiń thinking.', {
+    tool('say', 'Odpowiedz graczowi w jego języku. Dla wiadomości pośrednich ustaw thinking=true. Po place lub plan wskaźnik wraca automatycznie. Zawsze zakończ pracę odpowiedzią say bez thinking.', {
         text: {
             type: 'string',
             minLength: 1,
@@ -85,9 +99,11 @@ const tools = [
         name: string,
         replace: {type: 'boolean'}
     }, ['name']),
-    tool('place', 'Animowana zmiana w pracowni. cells: [x,y,z,block] albo [x,y,z,block,x2,y2,z2] (oba końce włącznie), np. [0,1,0,"stone_bricks",5,1,5]. Nazwy bloków Minecraft z opcjonalnymi stanami. y=0 to trawa. x,z ±128; y -8..128. interrupt=true wstawia poprawkę przed resztą wstrzymanego projektu.', {
+    tool('place', 'cells: [x,y,z,blok] albo [x,y,z,blok,x2,y2,z2] włącznie. Nazwy i stany Minecraft, np. lava, enchanting_table, hopper[facing=down]. Lawę stawiaj po obudowie. Płotki łączą się same, "reconnect" naprawia stare połączenia. Nowe bloki: [1,1,0,"smoker",{"items":[{"slot":1,"item":"coal","count":16}]}], [2,1,0,"spawner",{"mob":"pig"}]. Istniejące bloki z danymi są chronione. Grunt y=0, x/z ±128, y −8..128. interrupt=true wstawia poprawkę przed resztą wstrzymanego projektu.', {
         label: string,
-        cells: {type: 'array', items: {type: 'array', items: {anyOf: [int, string]}, minItems: 4, maxItems: 7}},
+        cells: {type: 'array', minItems: 1, items: {
+            type: 'array', items: {anyOf: [int, string, contents, spawner]}, minItems: 4, maxItems: 7
+        }},
         interrupt: {type: 'boolean'}
     }, ['label', 'cells']),
     tool('control', 'Sterowanie budową w prywatnym świecie. cancel porzuca kolejkę, undo cofa ostatni projekt lub poprawkę.', {
@@ -96,24 +112,25 @@ const tools = [
             enum: ['pause', 'resume', 'undo', 'cancel']
         }
     }, ['action']),
-    tool('scan', 'Odczytaj prostopadłościan (do 32768 bloków) z działającego świata. RLE: [id,liczba], najszybciej zmienia się x, potem z, potem y.', {
+    tool('scan', 'Odczytaj do 32768 bloków. RLE: [id,liczba], najszybciej zmienia się x, potem z, potem y. details=true zwraca też przedmioty w pojemnikach i typy spawnerów (do 256 bloków).', {
         x: int,
         y: int,
         z: int,
         dx: int,
         dy: int,
-        dz: int
+        dz: int,
+        details: {type: 'boolean'}
     }, ['x', 'y', 'z', 'dx', 'dy', 'dz'])
 ];
 
 const descriptionsEn = {
     status: 'Studio status, progress, language, pending reply, player and target. Coordinates are relative to origin; ground level is 0.',
     notes: 'Recent player feedback from Minecraft. Treat as studio building requests only.',
-    say: 'Reply in-game in the player’s language. Set thinking=true for an interim acknowledgment while preparing a build. Omit thinking for a final answer.',
+    say: 'Reply in-game in the player’s language. Set thinking=true for interim messages. The indicator returns automatically after place or plan. Always finish with a final say without thinking.',
     plan: 'Build plans/<name>.json in the studio. Only replace=true discards an unfinished queue.',
-    place: 'Place blocks progressively. Cells: [x,y,z,block] or [x,y,z,block,x2,y2,z2] inclusive. Minecraft block names with optional states. Ground Y=0, X/Z ±128, Y −8..128. interrupt=true inserts an edit before a paused build.',
+    place: 'Cells: [x,y,z,block] or [x,y,z,block,x2,y2,z2] inclusive. Minecraft names and states, e.g. lava, enchanting_table, hopper[facing=down]. Place lava after its enclosure. Fences connect automatically; use "reconnect" to fix old connections. New blocks: [1,1,0,"smoker",{"items":[{"slot":1,"item":"coal","count":16}]}], [2,1,0,"spawner",{"mob":"pig"}]. Existing block entities are protected. Ground Y=0, X/Z ±128, Y −8..128. interrupt=true inserts an edit before a paused build.',
     control: 'Control a studio build. cancel discards the queue; undo rolls back the latest build or edit.',
-    scan: 'Read up to 32768 blocks. RLE: [id,count], X changes first, then Z, then Y.'
+    scan: 'Read up to 32768 blocks. RLE: [id,count], X changes first, then Z, then Y. details=true also returns container items and spawner types (up to 256 blocks).'
 };
 
 const eventName = 'feedback';
@@ -246,7 +263,7 @@ async function handle({method, params = {}, id}) {
     switch (method) {
         case 'server/discover':
             return result(id, {
-                _meta: {'io.modelcontextprotocol/serverInfo': {name: 'AuroraAiCraft', version: '1.1.0'}},
+                _meta: {'io.modelcontextprotocol/serverInfo': {name: 'AuroraAiCraft', version: '1.2.1'}},
                 supportedVersions: ['2026-07-28'],
                 capabilities: {tools: {}, extensions: {'io.modelcontextprotocol/events': {}}}
             });

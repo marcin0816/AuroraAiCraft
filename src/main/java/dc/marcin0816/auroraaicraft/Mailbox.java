@@ -6,6 +6,8 @@ import com.google.gson.JsonParser;
 import org.bukkit.Bukkit;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -43,23 +45,43 @@ final class Mailbox implements AutoCloseable {
         io.scheduleWithFixedDelay(this::receive, 0, 150, TimeUnit.MILLISECONDS);
     }
 
-    private void write(String name, Object data) throws IOException {
-        Path target = root.resolve(name);
+    static void write(Path target, String json) throws IOException {
         Path temp = Files.createTempFile(target.getParent(), ".new-", ".tmp");
         try {
-            Files.writeString(temp, gson.toJson(data));
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            Files.writeString(temp, json);
+            replace(temp, target);
         } finally {
             Files.deleteIfExists(temp);
+        }
+    }
+
+    // On Windows an open destination can deny replacement; a locked source can
+    // produce a plain FileSystemException. Stay on the mailbox worker to keep
+    // revisions in order and the old JSON readable throughout the retry window.
+    private static void replace(Path temp, Path target) throws IOException {
+        for (int delay = 10; ; delay *= 2) {
+            try {
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                return;
+            } catch (FileSystemException e) {
+                boolean possibleLock = e instanceof AccessDeniedException || e.getClass() == FileSystemException.class;
+                if (!possibleLock || delay > 160) throw e;
+                try {
+                    Thread.sleep(delay);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
         }
     }
 
     private void publish(String file, Object data) {
         io.execute(() -> {
             try {
-                write(file, data);
+                write(root.resolve(file), gson.toJson(data));
             } catch (IOException e) {
-                plugin.getLogger().warning(messages.text("mail.write", file, e.getMessage()));
+                plugin.getLogger().warning(messages.text("mail.write", file, e));
             }
         });
     }

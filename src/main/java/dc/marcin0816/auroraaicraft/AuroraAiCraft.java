@@ -27,6 +27,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static dc.marcin0816.auroraaicraft.Plan.require;
@@ -37,7 +38,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     private Studio studio;
     private Mailbox mailbox;
     private Messages messages;
-    private ReplyWait waiting;
+    private final ReplyWait waiting = new ReplyWait();
     private boolean studioMode;
     private volatile boolean forward;
     private volatile Player designer;
@@ -51,7 +52,10 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         var config = getConfig();
         messages = new Messages(config.getString("language", "auto"));
         try {
-            installDefault("mcp.mjs", "0321571e561f8b5be6399f213797822463353155c3e3d96465880f747b788c83");
+            installDefault("mcp.mjs", "0321571e561f8b5be6399f213797822463353155c3e3d96465880f747b788c83",
+                    "cd25f44b172868f2641e05d69f29823378978b794dec3e0676b3a10f632e12b8",
+                    "fe71e75e7de9e02b1e0249061dd93cc422baaeef9f56205735c05f94eb4c1f29",
+                    "e97c022c9bdff3f936e74792d6d944e37aa51532879494f121246213a84b3c93");
             installDefault("plans/aurora.json", "ad12689573681b1ccf0694ab42fb84d6baed7bace8b699c864f0dd0363ee23e2");
             if (config.getString("owner-uuid", "").isBlank()) {
                 getLogger().info(messages.text("config.disabled"));
@@ -93,15 +97,15 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         getLogger().info(messages.text("config.ready", world.getName(), studio.context(null).get("origin")));
     }
 
-    // Only upgrade unmodified 1.0.1 resources. Custom bridges and plans belong to the server.
-    private void installDefault(String name, String previousHash) throws IOException {
+    // Only upgrade unmodified defaults. Custom bridges and plans belong to the server.
+    private void installDefault(String name, String... previousHashes) throws IOException {
         var path = getDataFolder().toPath().resolve(name);
         if (Files.notExists(path)) {
             saveResource(name, false);
         } else if (Files.isRegularFile(path) && !Files.isSymbolicLink(path) && Files.size(path) < 200_000) {
             try {
                 byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path));
-                if (previousHash.equals(HexFormat.of().formatHex(digest))) saveResource(name, true);
+                if (Set.of(previousHashes).contains(HexFormat.of().formatHex(digest))) saveResource(name, true);
             } catch (NoSuchAlgorithmException e) {
                 throw new IllegalStateException(e);
             }
@@ -120,48 +124,68 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         var state = studio.context(designer);
         state.put("forwardChat", forward);
         state.put("revision", revision);
-        state.put("thinking", waiting != null);
-        if (waiting != null) state.put("waitingSeconds", waiting.seconds(System.nanoTime()));
+        state.put("thinking", waiting.thinking());
+        if (waiting.thinking()) {
+            long now = System.nanoTime();
+            state.put("waitingSeconds", waiting.seconds(now));
+            if (!studio.busy()) state.put("progress", waiting.display(now, messages));
+        }
         return state;
     }
 
     private void snapshot() {
-        mailbox.state(context(), true);
+        var state = context();
+        state.put("pluginVersion", getPluginMeta().getVersion());
+        mailbox.state(state, true);
+    }
+
+    private void beginWait() {
+        if (!mailbox.listening()) return;
+        waiting.begin(System.nanoTime(), studio.running());
+        showActivity();
     }
 
     private void finishWait() {
-        if (waiting == null) return;
-        waiting = null;
-        if (designer != null) designer.sendActionBar(Component.empty());
+        if (waiting.thinking() && designer != null) designer.sendActionBar(Component.empty());
+        waiting.finish();
     }
 
-    private void showWait() {
-        designer.sendActionBar(Component.text(waiting.display(System.nanoTime(), messages), NamedTextColor.GOLD));
+    private void showActivity() {
+        if (waiting.thinking())
+            designer.sendActionBar(Component.text(waiting.display(System.nanoTime(), messages), NamedTextColor.GOLD));
+        else if (studio.busy())
+            designer.sendActionBar(Component.text(studio.progress(), NamedTextColor.AQUA));
+        else
+            designer.sendActionBar(Component.text("✓ " + messages.text("status.done"), NamedTextColor.GREEN));
     }
 
     private void tick() {
         Player p = designer;
+        boolean finished = false;
         if (p != null && studio.running()) {
             try {
-                studio.tick();
+                studio.tick(waiting.pending());
+                // A correction can end with the original project still paused and busy.
+                finished = !studio.running();
+                if (finished) waiting.buildFinished(System.nanoTime());
             } catch (RuntimeException e) {
                 studio.pause();
+                finishWait();
                 say(messages.text("build.failure", e.getMessage()));
                 getLogger().warning(e.toString());
             }
         }
         clock++;
-        if (waiting != null && clock % 4 == 0) {
+        if (waiting.pending() && (finished || clock % 4 == 0)) {
             String expired = waiting.expiration(System.nanoTime(), mailbox.listening());
-            if (expired == null) showWait();
-            else {
+            if (expired != null) {
                 finishWait();
                 say(messages.text(expired));
             }
         }
-        if (waiting == null && clock % 10 == 0 && p != null && studio.busy())
-            p.sendActionBar(Component.text(studio.progress(), NamedTextColor.AQUA));
-        if (clock % (p == null ? 60 : 20) == 0) snapshot();
+        boolean refresh = waiting.thinking() ? clock % 4 == 0 : studio.busy() && clock % 10 == 0;
+        if (p != null && (finished || refresh)) showActivity();
+        if (finished || clock % (p == null ? 60 : 20) == 0) snapshot();
     }
 
     @EventHandler
@@ -225,7 +249,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     }
 
     private String status() {
-        String activity = waiting == null ? studio.progress() : waiting.display(System.nanoTime(), messages);
+        String activity = waiting.thinking() ? waiting.display(System.nanoTime(), messages) : studio.progress();
         return activity + " • " + messages.text(mailbox.listening() ? "status.listening" : "status.offline")
                 + " • " + messages.text(forward ? "status.chat" : "status.command");
     }
@@ -277,6 +301,13 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                 case "wznów", "wznow", "resume" -> control("resume");
                 case "cofnij", "undo" -> control("undo");
                 case "anuluj", "cancel" -> control("cancel");
+                case "płotki", "plotki", "fences" -> {
+                    require(!studio.busy(), "chat.busy");
+                    studio.reconnect(p);
+                    revision++;
+                    finishWait();
+                    showActivity();
+                }
                 case "start" -> {
                     require(!studio.busy(), "chat.busy");
                     finishWait();
@@ -298,14 +329,11 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                     revision++;
                     studio.pause();
                     finishWait();
-                    if (mailbox.listening()) {
-                        waiting = new ReplyWait(System.nanoTime());
-                        showWait();
-                    }
+                    beginWait();
                     // The listener may send a reply immediately. Publish the new revision first.
                     snapshot();
                     mailbox.feedback(p.getName(), text, context());
-                    say(messages.text(waiting == null ? "chat.saved" : "chat.sent", text));
+                    say(messages.text(waiting.pending() ? "chat.sent" : "chat.saved", text));
                     if (studio.busy()) say(messages.text("chat.paused"));
                     return;
                 }
@@ -329,15 +357,24 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                         "error.reply");
                 designer.sendMessage(Component.text("✦ AI ", NamedTextColor.GOLD)
                         .append(Component.text(text, NamedTextColor.WHITE)));
+                if (args.has("thinking") && args.get("thinking").getAsBoolean()) beginWait();
+                else if (waiting.afterBuild()) {
+                    waiting.finish();
+                    showActivity();
+                } else finishWait();
             }
-            case "control" -> studio.control(args.get("action").getAsString());
+            case "control" -> {
+                studio.control(args.get("action").getAsString());
+                finishWait();
+            }
             case "place", "plan" -> {
                 studio.start(request.plan(), args.has("replace") && args.get("replace").getAsBoolean(),
                         args.has("interrupt") && args.get("interrupt").getAsBoolean());
+                waiting.buildStarted();
+                showActivity();
             }
             default -> throw new Messages.Problem("error.operation");
         }
-        if (!request.name().equals("say") || !args.has("thinking") || !args.get("thinking").getAsBoolean()) finishWait();
         if (!request.name().equals("say")) revision++;
         snapshot();
         return context();

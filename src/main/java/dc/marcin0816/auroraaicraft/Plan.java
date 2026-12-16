@@ -5,13 +5,18 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Coordinates are relative to the configured centre and the top block of the ground.
  */
 record Plan(String label, List<Section> sections, int size) {
     static final int LIMIT = 150_000;
+    private static final Pattern ID = Pattern.compile("(?:minecraft:)?[a-z0-9_]{1,80}");
+    static final Placement RECONNECT = new Placement("reconnect", List.of(), null);
 
     record Section(String label, String labelEn, List<Box> boxes) {
         String title(Messages messages) {
@@ -19,10 +24,24 @@ record Plan(String label, List<Section> sections, int size) {
         }
     }
 
-    record Box(int x, int y, int z, int dx, int dy, int dz, String block) {
+    record Stack(int slot, String item, int count) {
+    }
+
+    record Placement(String block, List<Stack> items, String mob) {
+    }
+
+    record Box(int x, int y, int z, int dx, int dy, int dz, Placement placement) {
         int volume() {
             return dx * dy * dz;
         }
+    }
+
+    static Plan reconnect(String label, int x, int y, int z) {
+        checkPoint(x, y, z);
+        int left = Math.max(-128, x - 8), bottom = Math.max(-8, y - 5), north = Math.max(-128, z - 8);
+        Box box = new Box(left, bottom, north, Math.min(128, x + 8) - left + 1,
+                Math.min(128, y + 5) - bottom + 1, Math.min(128, z + 8) - north + 1, RECONNECT);
+        return new Plan(label, List.of(new Section(label, label, List.of(box))), box.volume());
     }
 
     static Plan parse(JsonObject input) {
@@ -32,15 +51,15 @@ record Plan(String label, List<Section> sections, int size) {
         else sections.add(input);
         require(sections.size() > 0 && sections.size() <= 80, "plan.sections");
         List<Section> steps = new ArrayList<>();
-        int count = 0;
+        int count = 0, stacks = 0;
         for (JsonElement element : sections) {
             JsonObject step = element.getAsJsonObject();
             List<Box> boxes = new ArrayList<>();
             for (JsonElement row : step.getAsJsonArray("cells")) {
                 JsonArray cell = row.getAsJsonArray();
-                require(cell.size() == 4 || cell.size() == 7, "plan.cell");
+                require(cell.size() == 4 || cell.size() == 5 || cell.size() == 7, "plan.cell");
                 int x = number(cell.get(0)), y = number(cell.get(1)), z = number(cell.get(2));
-                boolean single = cell.size() == 4;
+                boolean single = cell.size() != 7;
                 int x2 = single ? x : number(cell.get(4));
                 int y2 = single ? y : number(cell.get(5));
                 int z2 = single ? z : number(cell.get(6));
@@ -49,8 +68,12 @@ record Plan(String label, List<Section> sections, int size) {
                 require(cell.get(3).isJsonPrimitive() && cell.get(3).getAsJsonPrimitive().isString(), "plan.block");
                 String block = cell.get(3).getAsString();
                 require(!block.isBlank() && block.length() < 384, "plan.block");
+                Placement placement = cell.size() == 5 ? configured(block, cell.get(4))
+                        : new Placement(block, List.of(), null);
+                stacks += placement.items.size();
+                require(stacks <= 4096, "plan.stacks");
                 Box box = new Box(Math.min(x, x2), Math.min(y, y2), Math.min(z, z2),
-                        Math.abs(x2 - x) + 1, Math.abs(y2 - y) + 1, Math.abs(z2 - z) + 1, block);
+                        Math.abs(x2 - x) + 1, Math.abs(y2 - y) + 1, Math.abs(z2 - z) + 1, placement);
                 count += box.volume();
                 require(count <= LIMIT, "plan.large");
                 boxes.add(box);
@@ -62,13 +85,40 @@ record Plan(String label, List<Section> sections, int size) {
         return new Plan(title, steps, count);
     }
 
+    private static Placement configured(String block, JsonElement options) {
+        require(options.isJsonObject() && options.getAsJsonObject().size() == 1, "plan.options");
+        JsonObject data = options.getAsJsonObject();
+        if (data.has("mob")) return new Placement(block, List.of(), id(data.get("mob")));
+        require(data.has("items") && data.get("items").isJsonArray(), "plan.options");
+        JsonArray items = data.getAsJsonArray("items");
+        require(!items.isEmpty() && items.size() <= 27, "plan.items");
+        List<Stack> contents = new ArrayList<>();
+        Set<Integer> slots = new HashSet<>();
+        for (JsonElement element : items) {
+            require(element.isJsonObject(), "plan.items");
+            JsonObject entry = element.getAsJsonObject();
+            require(Set.of("slot", "item", "count").containsAll(entry.keySet()), "plan.items");
+            int slot = number(entry.get("slot"));
+            int count = entry.has("count") ? number(entry.get("count")) : 1;
+            require(slot >= 0 && slot < 27 && slots.add(slot) && count >= 1 && count <= 64, "plan.items");
+            contents.add(new Stack(slot, id(entry.get("item")), count));
+        }
+        return new Placement(block, List.copyOf(contents), null);
+    }
+
+    private static String id(JsonElement value) {
+        require(value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
+                && ID.matcher(value.getAsString()).matches(), "plan.id");
+        return value.getAsString().replace("minecraft:", "");
+    }
+
     static void checkPoint(int x, int y, int z) {
         require(x >= -128 && x <= 128 && z >= -128 && z <= 128 && y >= -8 && y <= 128,
                 "plan.bounds");
     }
 
     static int number(JsonElement n) {
-        require(n.isJsonPrimitive() && n.getAsJsonPrimitive().isNumber(), "plan.integer");
+        require(n != null && n.isJsonPrimitive() && n.getAsJsonPrimitive().isNumber(), "plan.integer");
         try {
             return n.getAsBigDecimal().intValueExact();
         } catch (ArithmeticException e) {

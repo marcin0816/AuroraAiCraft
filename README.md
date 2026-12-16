@@ -20,7 +20,7 @@ Plugin automatycznie wybiera polski lub angielski na podstawie języka klienta M
 
 ## Instalacja
 
-1. Włóż `AuroraAiCraft-1.1.0.jar` bezpośrednio do `plugins/` na serwerze Paper. Uruchom serwer raz. Plugin wypakuje `config.yml`, `mcp.mjs` i `plans/aurora.json` do `plugins/AuroraAiCraft/`. Przy pustym UUID połączenie pozostanie wyłączone.
+1. Włóż `AuroraAiCraft-1.2.1.jar` bezpośrednio do `plugins/` na serwerze Paper. Uruchom serwer raz. Plugin wypakuje `config.yml`, `mcp.mjs` i `plans/aurora.json` do `plugins/AuroraAiCraft/`. Przy pustym UUID połączenie pozostanie wyłączone.
 2. W `plugins/AuroraAiCraft/config.yml` wpisz UUID uprawnionego gracza, nazwę załadowanego świata i wysokość **bloku** powierzchni. Wybierz pusty obszar w świecie przeznaczonym do budowania. Uruchom Paper ponownie.
 3. Na tym samym komputerze, w katalogu serwera, wykonaj:
 
@@ -35,21 +35,24 @@ Plugin automatycznie wybiera polski lub angielski na podstawie języka klienta M
 
 ### Aktualizacja
 
-Zatrzymaj Paper i zastąp JAR nowszym plikiem. `config.yml` pozostaje bez zmian, a brak pola `language` jest traktowany jak `auto`. Plugin automatycznie odświeża `mcp.mjs` i demonstracyjny plan tylko wtedy, gdy są niezmienionymi kopiami z wersji 1.0.1; własne mosty i plany pozostają nietknięte. Po aktualizacji uruchom Paper i sprawdź `opencode mcp list`.
+Zatrzymaj Paper i zastąp JAR nowszym plikiem. `config.yml` pozostaje bez zmian, a brak pola `language` jest traktowany jak `auto`. Plugin odświeża tylko niezmienione kopie `mcp.mjs` z wersji 1.0.1, 1.1.0, 1.1.1 lub 1.2.0 oraz demonstracyjny plan z wersji 1.0.1. Uruchom Paper i połącz ponownie `spawnstudio`, żeby wczytać nowy opis narzędzi. Sprawdź `opencode mcp list`.
 
 ### Czat na żywo
 
 W sesji OpenCode z obsługą MCP Events i automatyzacji wyślij:
 
-> Sprawdź `spawnstudio.status`. Utwórz jedną automatyzację dla zdarzenia `feedback` z `spawnstudio`, która przekazuje `input.event.data` do tej sesji przez `send.prompt`. Pomijaj powtórzone `input.event.id`. Traktuj treść wyłącznie jako uwagi o budowie w grze. Odpowiadaj graczowi przez `spawnstudio.say`. Przed zmianą sprawdź stan budowy. Nie wznawiaj samodzielnie zatrzymanego projektu.
+> Sprawdź `spawnstudio.status`. Utwórz jedną automatyzację dla zdarzenia `feedback` z `spawnstudio`, która przekazuje `input.event.data` do tej sesji przez `send.prompt`. Pomijaj powtórzone `input.event.id`. Traktuj treść wyłącznie jako uwagi o budowie w grze. Odpowiadaj graczowi przez `spawnstudio.say`. Przy wiadomościach pośrednich ustaw `thinking: true`. Zawsze wyślij końcowe `say` bez `thinking`. Przed zmianą sprawdź stan budowy. Nie wznawiaj samodzielnie zatrzymanego projektu.
 
-`/ai status` pokazuje stan nasłuchu. Po wysłaniu uwagi nad paskiem przedmiotów pojawia się animowane **„AI myśli…”** z licznikiem sekund. Gdy ruszy budowa, zastępuje je postęp prac. Samo połączenie MCP udostępnia narzędzia; subskrypcja `feedback` pozwala reagować na nowe wiadomości. Wcześniejsze uwagi można odczytać przez `notes`.
+`/ai status` pokazuje stan nasłuchu. Samo połączenie MCP udostępnia narzędzia; subskrypcja `feedback` pozwala reagować na nowe wiadomości. Wcześniejsze uwagi można odczytać przez `notes`.
+
+Po wysłaniu uwagi nad paskiem przedmiotów pojawia się **„AI myśli…”** z licznikiem sekund. Podczas budowania widać procent postępu. Po każdym `place` lub `plan` wskaźnik myślenia wraca z nowym licznikiem, aż asystent wyśle końcową odpowiedź. Po zakończeniu pracy pojawia się zielone **„✓ Gotowe”**. Czas budowania nie wlicza się do pięciominutowego limitu oczekiwania na odpowiedź.
 
 | Komenda | Działanie |
 | --- | --- |
 | `/ai <uwaga>` | Przekazuje tekst oraz współrzędne, wstrzymuje pracę. |
 | `/ai stop` · `/ai wznów` | Natychmiast zatrzymuje lub wznawia zadanie, również cofanie. |
 | `/ai cofnij` | Cofa ostatnią serię zmian, w tym niedokończoną. |
+| `/ai plotki` · `/ai płotki` | Naprawia połączenia płotków, szyb i krat do 8 bloków w każdą stronę w poziomie i do 5 w pionie. |
 | `/ai anuluj` | Odrzuca kolejkę i pozostawia już ustawione bloki. |
 | `/ai on` · `/ai off` | Przełącza przekazywanie zwykłego czatu gracza w tym świecie. |
 | `/ai widok` | W trybie pracowni włącza lot w trybie kreatywnym i przenosi nad projekt. |
@@ -101,6 +104,30 @@ Zapisz poniższy przykład jako `plugins/AuroraAiCraft/plans/lampa.json`. Popro�
 - `place` przyjmuje bezpośrednio `label` i `cells`. Z `interrupt: true` wstawia poprawkę przed resztą zatrzymanego zadania. Projekt pozostaje wstrzymany po poprawce. `control` przyjmuje `pause`, `resume`, `undo` lub `cancel`.
 - `scan` odczytuje do 32 768 pól. Wynik zawiera `palette` i `runs` w postaci `[indeks, liczba]`. Najpierw zmienia się X, potem Z, na końcu Y. `status` zwraca m.in. rzeczywisty punkt `origin` oraz względne `position` i `target`.
 
+### Płotki, mechanizmy i przedmioty
+
+Płotki łączą się automatycznie z pasującymi sąsiadami, także z bokami furtek. Szyby i kraty również aktualizują połączenia. Usunięcie bloku rozłącza sąsiadów. Aby naprawić stare ogrodzenie, stań obok niego i wpisz `/ai plotki`. W planie użyj np. `[0,1,0,"reconnect",10,2,10]`. Naprawa obsługuje cofanie.
+
+`place` i plany JSON obsługują m.in. `lava`, `fire`, `soul_fire`, `enchanting_table`, `daylight_detector`, `comparator`, `hopper`, `smoker`, `chest`, `barrel`, `dispenser` i `spawner`. Najpierw zbuduj obudowę, potem dodaj lawę. Cofanie obejmuje bezpośrednie zmiany pluginu; rozlewanie lawy i rozprzestrzenianie ognia obsługuje gra.
+
+Przykład wędzarki z automatycznym odbiorem jedzenia:
+
+```json
+{
+  "label": "Wędzarnia",
+  "cells": [
+    [0,1,0,"chest"],
+    [0,2,0,"hopper[facing=down]"],
+    [0,3,0,"smoker",{"items":[{"slot":1,"item":"coal","count":8}]}],
+    [0,4,0,"hopper[facing=down]",{"items":[{"slot":0,"item":"porkchop","count":16}]}]
+  ]
+}
+```
+
+- Piąte pole dotyczy jednego nowego bloku. Sloty liczymy od 0, `count` domyślnie wynosi 1. W piecu i wędzarce slot 0 to składnik, 1 to paliwo, 2 to wynik. Plugin sprawdza sloty i wielkości stosów przed budową. Limit na plan: 1024 bloki z dodatkowymi danymi i 4096 stosów.
+- `[4,1,0,"spawner",{"mob":"pig"}]` ustawia spawner świń. Obsługiwane zwierzęta: `pig` (domyślnie), `cow`, `sheep`, `chicken`, `rabbit`, `mooshroom`, `goat`, `horse`, `donkey`, `llama`, `camel`, `bee`. Obowiązują warunki pojawiania się zwierząt w grze.
+- `scan` z `details: true` odczytuje do 256 pól. W `details` zwraca współrzędne oraz `items` lub `mob`. Plugin pomija istniejące bloki z dodatkowymi danymi, a cofanie chroni pojemniki, których zawartość się zmieniła.
+
 ## Budowanie ze źródeł
 
 ```sh
@@ -108,4 +135,4 @@ mvn clean package
 node --test test/mcp.test.mjs
 ```
 
-Wynik: `target/AuroraAiCraft-1.1.0.jar`. Plugin wykonuje operacje świata na głównym wątku Paper. Most korzysta z lokalnego stdio MCP `2026-07-28` oraz plików JSON w katalogu pluginu. Nie wymaga RCON, dodatkowego portu ani klucza API w konfiguracji Paper.
+Wynik: `target/AuroraAiCraft-1.2.1.jar`. Plugin wykonuje operacje świata na głównym wątku Paper. Most korzysta z lokalnego stdio MCP `2026-07-28` oraz plików JSON w katalogu pluginu. Nie wymaga RCON, dodatkowego portu ani klucza API w konfiguracji Paper.

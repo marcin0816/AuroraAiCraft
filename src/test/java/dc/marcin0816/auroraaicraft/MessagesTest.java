@@ -76,7 +76,8 @@ class MessagesTest {
     @Test
     void pendingReplyAnimatesAndExpiresOnTimeoutOrLostListener() {
         long start = 123456L;
-        var pending = new ReplyWait(start);
+        var pending = new ReplyWait();
+        pending.begin(start, false);
         var pl = new Messages("pl");
         assertTrue(pending.display(start, pl).contains("AI myśli."));
         assertNotEquals(pending.display(start, pl), pending.display(start + 450_000_000L, pl));

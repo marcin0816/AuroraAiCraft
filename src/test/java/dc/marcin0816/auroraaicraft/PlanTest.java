@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,8 +22,49 @@ class PlanTest {
                 {"label":"Kładka","cells":[[2,1,-1,"stone", -2,-1,-2],[0,2,0,"lantern"]]}
                 """);
         assertEquals(31, plan.size());
-        assertEquals(new Plan.Box(-2, -1, -2, 5, 3, 2, "stone"),
+        assertEquals(new Plan.Box(-2, -1, -2, 5, 3, 2, new Plan.Placement("stone", List.of(), null)),
                 plan.sections().getFirst().boxes().getFirst());
+    }
+
+    @Test
+    void configuredSingleBlocksKeepTheirOwnItemsAndSpawnerType() {
+        var plan = parse("""
+                {"label":"Kitchen","cells":[
+                  [1,1,1,"smoker",{"items":[{"slot":1,"item":"minecraft:coal","count":8}]}],
+                  [2,1,1,"smoker",{"items":[{"slot":0,"item":"porkchop"}]}],
+                  [3,1,1,"spawner",{"mob":"minecraft:pig"}]
+                ]}
+                """);
+        var boxes = plan.sections().getFirst().boxes();
+        assertEquals(3, plan.size());
+        assertEquals(List.of(new Plan.Stack(1, "coal", 8)), boxes.get(0).placement().items());
+        assertEquals(List.of(new Plan.Stack(0, "porkchop", 1)), boxes.get(1).placement().items());
+        assertEquals("pig", boxes.get(2).placement().mob());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{}", "{\"mob\":\"pig\",\"items\":[]}", "{\"items\":[]}", "{\"mob\":\"other:pig\"}",
+            "{\"items\":[{\"item\":\"coal\",\"slot\":-1}]}",
+            "{\"items\":[{\"item\":\"coal\",\"slot\":0},{\"item\":\"glass\",\"slot\":0}]}",
+            "{\"items\":[{\"item\":\"coal\",\"slot\":1,\"count\":0}]}",
+            "{\"items\":[{\"item\":\"coal\",\"slot\":1,\"count\":65}]}",
+            "{\"items\":[{\"item\":\"coal\",\"slot\":1,\"count\":1.5}]}",
+            "{\"items\":[{\"item\":\"coal\",\"slot\":1,\"nbt\":{}}]}",
+            "{\"items\":[{\"item\":\"stone[custom_data={}]\",\"slot\":1}]}",
+            "{\"items\":[{\"item\":\"coal\"}]}"
+    })
+    void invalidOptionsCannotEnterTheQueue(String options) {
+        assertThrows(Messages.Problem.class, () ->
+                parse("{\"label\":\"test\",\"cells\":[[0,1,0,\"chest\"," + options + "]]}"));
+    }
+
+    @Test
+    void repairsAreClippedAtTheStudioBoundary() {
+        var plan = Plan.reconnect("Fences", -128, -8, 128);
+        assertEquals(new Plan.Box(-128, -8, 120, 9, 6, 9, Plan.RECONNECT),
+                plan.sections().getFirst().boxes().getFirst());
+        assertThrows(Messages.Problem.class, () -> Plan.reconnect("Fences", 0, 0, 129));
     }
 
     @ParameterizedTest
