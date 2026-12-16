@@ -21,6 +21,7 @@ final class Studio {
     private final World world;
     private final int cx, floor, cz, speed;
     private final Consumer<String> announce;
+    private final Messages messages;
     private final Deque<Run> jobs = new ArrayDeque<>();
     private final Deque<Deque<Change>> history = new ArrayDeque<>();
     private Deque<Change> undo;
@@ -43,25 +44,30 @@ final class Studio {
             for (var stage : plan.sections())
                 for (var item : stage.boxes()) {
                     palette.computeIfAbsent(item.block(), name -> {
-                        BlockData data = Bukkit.createBlockData(name.contains(":") ? name : "minecraft:" + name);
+                        BlockData data;
+                        try {
+                            data = Bukkit.createBlockData(name.contains(":") ? name : "minecraft:" + name);
+                        } catch (IllegalArgumentException ex) {
+                            throw new Messages.Problem("error.block", name);
+                        }
                         String type = data.getMaterial().getKey().getKey();
                         require(!type.endsWith("command_block") && !Set.of("structure_block", "jigsaw", "structure_void",
                                         "end_portal", "end_gateway", "nether_portal", "spawner", "trial_spawner",
                                         "tnt", "lava", "fire", "soul_fire", "sculk_catalyst").contains(type),
-                                "Blok niedostępny w pracowni: " + type);
-                        require(!(data.createBlockState() instanceof TileState),
-                                "Nie można wstawiać bloków z dodatkowymi danymi: " + type);
+                                "error.forbidden", type);
+                        require(!(data.createBlockState() instanceof TileState), "error.tile", type);
                         return data;
                     });
-                    require(palette.size() <= 1024, "Limit 1024 stanów bloków.");
+                    require(palette.size() <= 1024, "error.palette");
                 }
         }
     }
 
-    Studio(World world, int cx, int floor, int cz, int speed, Consumer<String> announce) {
-        require(floor >= world.getMinHeight() + 8 && floor < world.getMaxHeight() - 128, "Sprawdź floor-y.");
+    Studio(World world, int cx, int floor, int cz, int speed, Messages messages, Consumer<String> announce) {
+        require(floor >= world.getMinHeight() + 8 && floor < world.getMaxHeight() - 128, "config.floor");
         require(cx >= -29_999_800 && cx <= 29_999_800 && cz >= -29_999_800 && cz <= 29_999_800,
-                "Niepoprawny środek pracowni.");
+                "config.center");
+        this.messages = messages;
         this.world = world;
         this.cx = cx;
         this.floor = floor;
@@ -95,35 +101,34 @@ final class Studio {
     }
 
     void start(Plan plan, boolean replace, boolean interrupt) {
-        require(undo == null, "Najpierw dokończ cofanie.");
-        require(jobs.isEmpty() || replace || (interrupt && paused && jobs.size() == 1),
-                "Projekt już trwa. Wstrzymaj go przed nałożeniem poprawki.");
+        require(undo == null, "undo.wait");
+        require(jobs.isEmpty() || replace || (interrupt && paused && jobs.size() == 1), "build.busy");
         Run run = new Run(plan, history.peek()); // Validate the entire palette before replacing a pending plan.
         if (replace) jobs.clear();
         jobs.push(run);
         paused = false;
-        announce.accept(plan.label() + " • " + plan.size() + " pól. Wstrzymaj przez /ai stop.");
+        announce.accept(messages.text("build.start", plan.label(), plan.size()));
     }
 
     void control(String action) {
         switch (action) {
             case "pause" -> {
                 pause();
-                announce.accept(busy() ? "Pauza. Użyj /ai wznów lub /ai cofnij." : "Brak aktywnej budowy.");
+                announce.accept(messages.text(busy() ? "build.pause" : "build.idle"));
             }
             case "resume" -> {
-                require(busy(), "Brak wstrzymanego zadania.");
+                require(busy(), "build.noTask");
                 paused = false;
-                announce.accept("Wracam do pracy.");
+                announce.accept(messages.text("build.resume"));
             }
             case "cancel" -> {
-                require(undo == null, "Cofanie można wstrzymać lub wznowić.");
+                require(undo == null, "undo.control");
                 jobs.clear();
                 paused = false;
-                announce.accept("Anulowano pozostałe etapy. Dotychczasowe zmiany można cofnąć.");
+                announce.accept(messages.text("build.cancel"));
             }
             case "undo" -> {
-                require(undo == null, "Cofanie już trwa.");
+                require(undo == null, "undo.active");
                 if (!jobs.isEmpty()) {
                     Run active = jobs.getFirst();
                     // A completed correction can sit above a still-paused job in the undo stack.
@@ -131,17 +136,17 @@ final class Studio {
                         jobs.pop();
                     if (history.peek() == active.previous || history.isEmpty()) {
                         paused = !jobs.isEmpty();
-                        announce.accept("Anulowano zadanie przed pierwszą zmianą.");
+                        announce.accept(messages.text("build.empty"));
                         return;
                     }
                 }
-                require(!history.isEmpty(), "Brak zmian do cofnięcia.");
+                require(!history.isEmpty(), "undo.empty");
                 undo = history.pop();
                 conflicts = 0;
                 paused = false;
-                announce.accept("Cofam ostatnie zmiany: " + undo.size() + ".");
+                announce.accept(messages.text("undo.start", undo.size()));
             }
-            default -> throw new IllegalArgumentException("Nieznane działanie.");
+            default -> throw new Messages.Problem("error.action");
         }
     }
 
@@ -157,7 +162,7 @@ final class Studio {
                 if (undo.isEmpty()) {
                     undo = null;
                     paused = !jobs.isEmpty();
-                    announce.accept("Cofnięto. Pominięte późniejsze zmiany: " + conflicts + "." + (paused ? " Kontynuuj przez /ai wznów." : ""));
+                    announce.accept(messages.text("undo.done", conflicts) + (paused ? " " + messages.text("build.continue") : ""));
                     return;
                 }
                 continue;
@@ -165,7 +170,7 @@ final class Studio {
             Run run = jobs.getFirst();
             var stage = run.plan.sections().get(run.section);
             if (run.box == 0 && run.index == 0)
-                announce.accept((run.section + 1) + "/" + run.plan.sections().size() + " • " + stage.label());
+                announce.accept((run.section + 1) + "/" + run.plan.sections().size() + " • " + stage.title(messages));
             Plan.Box b = stage.boxes().get(run.box);
             int n = run.index;
             Block target = block(b.x() + n % b.dx(), b.y() + n / (b.dx() * b.dz()), b.z() + n / b.dx() % b.dz());
@@ -191,9 +196,9 @@ final class Studio {
                     if (++run.section == run.plan.sections().size()) {
                         jobs.pop();
                         paused = !jobs.isEmpty();
-                        announce.accept("Gotowe: " + run.plan.label() + "."
-                                + (run.skipped > 0 ? " Zachowane bloki z danymi: " + run.skipped + "." : "")
-                                + (paused ? " Wróć do projektu przez /ai wznów." : " Napisz /ai <uwaga>, aby zgłosić poprawkę."));
+                        announce.accept(messages.text("build.done", run.plan.label())
+                                + (run.skipped > 0 ? " " + messages.text("build.preserved", run.skipped) : "")
+                                + " " + messages.text(paused ? "build.continue" : "build.feedback"));
                         return;
                     }
                 }
@@ -202,16 +207,17 @@ final class Studio {
     }
 
     String progress() {
-        if (!busy()) return "Gotowe do pracy";
-        String prefix = paused ? "Pauza • " : "";
-        if (undo != null) return prefix + "Cofanie • pozostało " + undo.size();
+        if (!busy()) return messages.text("status.ready");
+        String prefix = paused ? messages.text("status.paused") + " • " : "";
+        if (undo != null) return prefix + messages.text("status.undo", undo.size());
         Run run = jobs.getFirst();
-        return prefix + run.plan.sections().get(run.section).label() + " • " + (run.done * 100 / run.plan.size()) + "%";
+        return prefix + run.plan.sections().get(run.section).title(messages) + " • " + (run.done * 100 / run.plan.size()) + "%";
     }
 
     Map<String, Object> context(Player p) {
         Map<String, Object> state = new LinkedHashMap<>();
         state.put("world", world.getName());
+        state.put("language", messages.language());
         state.put("origin", List.of(cx, floor, cz));
         state.put("online", p != null);
         state.put("busy", busy());
@@ -233,7 +239,7 @@ final class Studio {
     Map<String, Object> scan(JsonObject args) {
         int x = Plan.number(args.get("x")), y = Plan.number(args.get("y")), z = Plan.number(args.get("z"));
         int dx = Plan.number(args.get("dx")), dy = Plan.number(args.get("dy")), dz = Plan.number(args.get("dz"));
-        require(dx > 0 && dx <= 257 && dy > 0 && dy <= 137 && dz > 0 && dz <= 257 && dx * dy * dz <= 32768, "Zbyt duży obszar odczytu.");
+        require(dx > 0 && dx <= 257 && dy > 0 && dy <= 137 && dz > 0 && dz <= 257 && dx * dy * dz <= 32768, "error.scan");
         Plan.checkPoint(x, y, z);
         Plan.checkPoint(x + dx - 1, y + dy - 1, z + dz - 1);
         Map<String, Integer> palette = new LinkedHashMap<>();

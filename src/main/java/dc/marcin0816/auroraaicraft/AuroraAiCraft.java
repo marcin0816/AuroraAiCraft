@@ -15,11 +15,15 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerLocaleChangeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -32,6 +36,8 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     private World world;
     private Studio studio;
     private Mailbox mailbox;
+    private Messages messages;
+    private ReplyWait waiting;
     private boolean studioMode;
     private volatile boolean forward;
     private volatile Player designer;
@@ -42,28 +48,27 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        for (String file : new String[]{"mcp.mjs", "plans/aurora.json"}) {
-            if (Files.notExists(getDataFolder().toPath().resolve(file))) saveResource(file, false);
-        }
         var config = getConfig();
-        if (config.getString("owner-uuid", "").isBlank()) {
-            getLogger().info("Bridge disabled. Set owner-uuid and world in config.yml, then restart Paper.");
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
+        messages = new Messages(config.getString("language", "auto"));
         try {
+            installDefault("mcp.mjs", "0321571e561f8b5be6399f213797822463353155c3e3d96465880f747b788c83");
+            installDefault("plans/aurora.json", "ad12689573681b1ccf0694ab42fb84d6baed7bace8b699c864f0dd0363ee23e2");
+            if (config.getString("owner-uuid", "").isBlank()) {
+                getLogger().info(messages.text("config.disabled"));
+                getServer().getPluginManager().disablePlugin(this);
+                return;
+            }
             owner = UUID.fromString(config.getString("owner-uuid", ""));
             world = Bukkit.getWorld(config.getString("world", "studio"));
-            require(world != null, "Ustaw w config.yml nazwę załadowanego świata.");
-            require(Bukkit.getOnlineMode() || "127.0.0.1".equals(getServer().getIp()),
-                    "Użyj online-mode=true. Testy offline tylko na 127.0.0.1.");
+            require(world != null, "config.world");
+            require(Bukkit.getOnlineMode() || "127.0.0.1".equals(getServer().getIp()), "config.online");
             studioMode = config.getBoolean("studio-mode", false);
             forward = config.getBoolean("forward-chat", false);
             studio = new Studio(world, config.getInt("center-x"), config.getInt("floor-y", 63),
-                    config.getInt("center-z"), config.getInt("blocks-per-tick", 12), this::say);
-            mailbox = new Mailbox(this);
+                    config.getInt("center-z"), config.getInt("blocks-per-tick", 12), messages, this::say);
+            mailbox = new Mailbox(this, messages);
         } catch (IllegalArgumentException | IOException e) {
-            getLogger().severe("Sprawdź owner-uuid, world i pracownię w config.yml: " + e.getMessage());
+            getLogger().severe(messages.text("config.check", e instanceof Messages.Problem ? messages.error(e) : e.getMessage()));
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -78,14 +83,29 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
             world.setThundering(false);
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        registerCommand("ai", "Prywatny czat z asystentem budowy", (source, args) -> {
+        registerCommand("ai", messages.text("config.command"), (source, args) -> {
             if (source.getSender() instanceof Player p && p == designer) handle(p, String.join(" ", args));
         });
         Player current = Bukkit.getPlayer(owner);
         if (current != null) enter(current);
         Bukkit.getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
         snapshot();
-        getLogger().info("Studio ready: " + world.getName() + "; centre " + studio.context(null).get("origin"));
+        getLogger().info(messages.text("config.ready", world.getName(), studio.context(null).get("origin")));
+    }
+
+    // Only upgrade unmodified 1.0.1 resources. Custom bridges and plans belong to the server.
+    private void installDefault(String name, String previousHash) throws IOException {
+        var path = getDataFolder().toPath().resolve(name);
+        if (Files.notExists(path)) {
+            saveResource(name, false);
+        } else if (Files.isRegularFile(path) && !Files.isSymbolicLink(path) && Files.size(path) < 200_000) {
+            try {
+                byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path));
+                if (previousHash.equals(HexFormat.of().formatHex(digest))) saveResource(name, true);
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException(e);
+            }
+        }
     }
 
     @Override
@@ -96,11 +116,27 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         }
     }
 
-    private void snapshot() {
+    private Map<String, Object> context() {
         var state = studio.context(designer);
         state.put("forwardChat", forward);
         state.put("revision", revision);
-        mailbox.state(state, true);
+        state.put("thinking", waiting != null);
+        if (waiting != null) state.put("waitingSeconds", waiting.seconds(System.nanoTime()));
+        return state;
+    }
+
+    private void snapshot() {
+        mailbox.state(context(), true);
+    }
+
+    private void finishWait() {
+        if (waiting == null) return;
+        waiting = null;
+        if (designer != null) designer.sendActionBar(Component.empty());
+    }
+
+    private void showWait() {
+        designer.sendActionBar(Component.text(waiting.display(System.nanoTime(), messages), NamedTextColor.GOLD));
     }
 
     private void tick() {
@@ -110,11 +146,20 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                 studio.tick();
             } catch (RuntimeException e) {
                 studio.pause();
-                say("Pauza po błędzie: " + e.getMessage());
+                say(messages.text("build.failure", e.getMessage()));
                 getLogger().warning(e.toString());
             }
         }
-        if (++clock % 10 == 0 && p != null && studio.busy())
+        clock++;
+        if (waiting != null && clock % 4 == 0) {
+            String expired = waiting.expiration(System.nanoTime(), mailbox.listening());
+            if (expired == null) showWait();
+            else {
+                finishWait();
+                say(messages.text(expired));
+            }
+        }
+        if (waiting == null && clock % 10 == 0 && p != null && studio.busy())
             p.sendActionBar(Component.text(studio.progress(), NamedTextColor.AQUA));
         if (clock % (p == null ? 60 : 20) == 0) snapshot();
     }
@@ -135,23 +180,31 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         else exit(e.getPlayer());
     }
 
+    @EventHandler
+    public void locale(PlayerLocaleChangeEvent e) {
+        if (e.getPlayer() != designer) return;
+        messages.updateLocale(e.locale());
+        snapshot();
+    }
+
     private void exit(Player p) {
         if (p != designer) return;
         revision++;
         studio.pause();
         designer = null;
+        finishWait();
         snapshot();
     }
 
     private void enter(Player p) {
         if (!p.getUniqueId().equals(owner) || p.getWorld() != world) return;
         designer = p;
+        messages.updateLocale(p.locale());
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (designer != p) return;
             if (studioMode && !p.hasPlayedBefore()) lookout(p);
-            say("Cześć! " + (forward ? "Pisz uwagi na czacie." : "Pisz: /ai <uwaga>.")
-                    + " Wskaż blok celownikiem, żeby pokazać mi miejsce.");
-            say("/ai start – pokaz Aurora • /ai stop • /ai wznów • /ai cofnij" + (studioMode ? " • /ai widok" : ""));
+            say(messages.text("chat.welcome", messages.text(forward ? "chat.normal" : "chat.command")));
+            say(messages.text("chat.shortcuts") + viewHint());
             say(status());
             snapshot();
         }, 15L);
@@ -159,7 +212,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     }
 
     private void lookout(Player p) {
-        require(studioMode, "Punkt widokowy wymaga studio-mode.");
+        require(studioMode, "chat.lookout");
         p.setGameMode(GameMode.CREATIVE);
         p.setFlying(true);
         p.teleport(studio.lookout());
@@ -172,8 +225,19 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     }
 
     private String status() {
-        return studio.progress() + " • " + (mailbox.listening() ? "OpenCode nasłuchuje" : "Brak aktywnego nasłuchu OpenCode")
-                + " • czat: " + (forward ? "włączony" : "tylko /ai");
+        String activity = waiting == null ? studio.progress() : waiting.display(System.nanoTime(), messages);
+        return activity + " • " + messages.text(mailbox.listening() ? "status.listening" : "status.offline")
+                + " • " + messages.text(forward ? "status.chat" : "status.command");
+    }
+
+    private String viewHint() {
+        return studioMode ? " • " + messages.text("chat.view") : "";
+    }
+
+    private void control(String action) {
+        revision++;
+        finishWait();
+        studio.control(action);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -190,78 +254,79 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     private void handle(Player p, String message) {
         String text = message.strip();
         try {
-            switch (text.toLowerCase(Locale.ROOT)) {
-                case "", "help", "pomoc" ->
-                        say("/ai <uwaga> • start • stop • wznów • cofnij • anuluj • status • off/on" + (studioMode ? " • widok" : ""));
+            String command = text.toLowerCase(Locale.ROOT);
+            switch (command) {
+                case "", "help", "pomoc", "lang", "language", "język", "jezyk" ->
+                        say(messages.text("chat.help") + viewHint());
+                case "lang en", "lang pl", "lang auto", "language en", "language pl", "language auto",
+                     "język en", "język pl", "język auto", "jezyk en", "jezyk pl", "jezyk auto" -> {
+                    messages.select(command.substring(command.indexOf(' ') + 1), p.locale());
+                    say(messages.text("chat.language"));
+                }
                 case "status" -> say(status());
                 case "off" -> {
                     forward = false;
-                    say("Zwykły czat wyłączony dla AI. /ai on włącza go ponownie.");
+                    say(messages.text("chat.off"));
                 }
                 case "on" -> {
                     forward = true;
-                    say("Twoje wiadomości z tego świata będą trafiać do OpenCode.");
+                    say(messages.text("chat.on"));
                 }
-                case "widok" -> lookout(p);
-                case "stop", "pauza", "pause" -> {
-                    revision++;
-                    studio.control("pause");
-                }
-                case "wznów", "wznow", "resume" -> {
-                    revision++;
-                    studio.control("resume");
-                }
-                case "cofnij", "undo" -> {
-                    revision++;
-                    studio.control("undo");
-                }
-                case "anuluj", "cancel" -> {
-                    revision++;
-                    studio.control("cancel");
-                }
+                case "widok", "view" -> lookout(p);
+                case "stop", "pauza", "pause" -> control("pause");
+                case "wznów", "wznow", "resume" -> control("resume");
+                case "cofnij", "undo" -> control("undo");
+                case "anuluj", "cancel" -> control("cancel");
                 case "start" -> {
-                    require(!studio.busy(), "Projekt już trwa. Użyj /ai wznów albo /ai anuluj.");
+                    require(!studio.busy(), "chat.busy");
+                    finishWait();
                     long ticket = ++revision;
                     mailbox.loadDemo(plan -> {
                         if (p != designer || revision != ticket) return;
                         try {
                             studio.start(plan, false, false);
                         } catch (RuntimeException e) {
-                            say(Mailbox.error(e).get("error"));
+                            say(messages.error(e));
                         }
                         snapshot();
                     }, this::say);
                 }
                 default -> {
-                    require(text.length() <= 320, "Skróć uwagę do 320 znaków.");
-                    require(System.currentTimeMillis() - lastNote >= 500, "Powtórz za chwilę.");
+                    require(text.length() <= 320, "chat.long");
+                    require(System.currentTimeMillis() - lastNote >= 500, "chat.wait");
                     lastNote = System.currentTimeMillis();
                     revision++;
                     studio.pause();
-                    var context = studio.context(p);
-                    context.put("revision", revision);
-                    mailbox.feedback(p.getName(), text, context);
-                    say((mailbox.listening() ? "Do AI → " : "Brak nasłuchu, zapis lokalny → ") + text);
-                    if (studio.busy()) say("Pauza na poprawkę. Kontynuuj przez /ai wznów.");
+                    finishWait();
+                    if (mailbox.listening()) {
+                        waiting = new ReplyWait(System.nanoTime());
+                        showWait();
+                    }
+                    // The listener may send a reply immediately. Publish the new revision first.
+                    snapshot();
+                    mailbox.feedback(p.getName(), text, context());
+                    say(messages.text(waiting == null ? "chat.saved" : "chat.sent", text));
+                    if (studio.busy()) say(messages.text("chat.paused"));
+                    return;
                 }
             }
         } catch (RuntimeException e) {
-            say(Mailbox.error(e).get("error"));
+            say(messages.error(e));
         }
         snapshot();
     }
 
     Map<String, Object> execute(Mailbox.Request request) {
-        require(request.expires() > System.currentTimeMillis(), "Żądanie wygasło.");
+        require(request.expires() > System.currentTimeMillis(), "error.expired");
         JsonObject args = request.args();
-        require(designer != null, "Budowa czeka na gracza w pracowni.");
+        require(designer != null, "error.offline");
         if (request.name().equals("scan")) return studio.scan(args);
-        require(request.revision() == revision, "Gracz zmienił stan pracowni. Sprawdź najnowszą uwagę i status.");
+        require(request.revision() == revision, "error.revision");
         switch (request.name()) {
             case "say" -> {
                 String text = args.get("text").getAsString().strip();
                 require(!text.isEmpty() && text.length() <= 320 && text.chars().noneMatch(Character::isISOControl),
-                        "Wyślij jedną linię do 320 znaków.");
+                        "error.reply");
                 designer.sendMessage(Component.text("✦ AI ", NamedTextColor.GOLD)
                         .append(Component.text(text, NamedTextColor.WHITE)));
             }
@@ -270,10 +335,11 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                 studio.start(request.plan(), args.has("replace") && args.get("replace").getAsBoolean(),
                         args.has("interrupt") && args.get("interrupt").getAsBoolean());
             }
-            default -> throw new IllegalArgumentException("Nieznana operacja.");
+            default -> throw new Messages.Problem("error.operation");
         }
+        if (!request.name().equals("say") || !args.has("thinking") || !args.get("thinking").getAsBoolean()) finishWait();
         if (!request.name().equals("say")) revision++;
         snapshot();
-        return studio.context(designer);
+        return context();
     }
 }

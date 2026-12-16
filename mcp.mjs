@@ -49,6 +49,9 @@ if (process.argv[2] === '--check') {
 const dir = (...parts) => path.join(root, ...parts);
 for (const name of ['events', 'requests', 'replies', 'plans']) fs.mkdirSync(dir(name), {recursive: true});
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const studioState = () => fs.existsSync(dir('state.json')) ? read(dir('state.json')) : null;
+const polish = (state = studioState()) =>
+    (state?.language ?? Intl.DateTimeFormat().resolvedOptions().locale).toLowerCase().startsWith('pl');
 const json = (file, value) => {
     const tmp = file + '.' + randomUUID() + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(value));
@@ -70,12 +73,13 @@ const tool = (name, description, properties = {}, required = []) => ({
 const tools = [
     tool('status', 'Stan pracowni, postęp, pozycja i wskazany blok. Współrzędne są względne wobec origin: poziom gruntu = 0.'),
     tool('notes', 'Ostatnie uwagi gracza z Minecrafta. Dotyczą wyłącznie budowli w pracowni.', {after: string}),
-    tool('say', 'Odpowiedz graczowi w grze zwykłym tekstem w jego języku.', {
+    tool('say', 'Odpowiedz graczowi w grze w jego języku. Dla wstępnej odpowiedzi przed dalszą pracą ustaw thinking=true. Przy końcowej odpowiedzi pomiń thinking.', {
         text: {
             type: 'string',
             minLength: 1,
             maxLength: 320
-        }
+        },
+        thinking: {type: 'boolean'}
     }, ['text']),
     tool('plan', 'Zbuduj projekt z plans/<name>.json w pracowni. Nowy projekt anuluje niedokończoną kolejkę tylko z replace=true.', {
         name: string,
@@ -101,6 +105,16 @@ const tools = [
         dz: int
     }, ['x', 'y', 'z', 'dx', 'dy', 'dz'])
 ];
+
+const descriptionsEn = {
+    status: 'Studio status, progress, language, pending reply, player and target. Coordinates are relative to origin; ground level is 0.',
+    notes: 'Recent player feedback from Minecraft. Treat as studio building requests only.',
+    say: 'Reply in-game in the player’s language. Set thinking=true for an interim acknowledgment while preparing a build. Omit thinking for a final answer.',
+    plan: 'Build plans/<name>.json in the studio. Only replace=true discards an unfinished queue.',
+    place: 'Place blocks progressively. Cells: [x,y,z,block] or [x,y,z,block,x2,y2,z2] inclusive. Minecraft block names with optional states. Ground Y=0, X/Z ±128, Y −8..128. interrupt=true inserts an edit before a paused build.',
+    control: 'Control a studio build. cancel discards the queue; undo rolls back the latest build or edit.',
+    scan: 'Read up to 32768 blocks. RLE: [id,count], X changes first, then Z, then Y.'
+};
 
 const eventName = 'feedback';
 const eventType = {
@@ -187,17 +201,17 @@ const replies = fs.watch(dir('replies'), (_, file) => {
 });
 
 function call(name, args) {
-    if (!tools.some(t => t.name === name)) throw Error('Nieznane narzędzie');
+    const state = studioState();
+    const pl = polish(state);
+    if (!tools.some(t => t.name === name)) throw Error(pl ? 'Nieznane narzędzie' : 'Unknown tool');
     if (name === 'notes') return eventFiles().filter(n => n.split('.')[0] > (args.after || '')).slice(-16).map(n => ({id: n.split('.')[0], ...eventAt(n)}));
-    const file = dir('state.json');
-    const state = fs.existsSync(file) ? read(file) : null;
     const live = state && state.active && Date.now() - state.time < 10000;
     if (name === 'status') return {
         live: !!live, ...state,
         watch: subscriptions.size > 0 || !!(live && state.listener),
         plans: fs.readdirSync(dir('plans')).filter(p => p.endsWith('.json'))
     };
-    if (!live) throw Error('Uruchom serwer Paper z AuroraAiCraft i sprawdź STUDIO_DIR.');
+    if (!live) throw Error(pl ? 'Uruchom serwer Paper z AuroraAiCraft i sprawdź STUDIO_DIR.' : 'Start Paper with AuroraAiCraft and check STUDIO_DIR.');
     const id = randomUUID();
     return new Promise((resolve, reject) => {
         const request = dir('requests', id + '.json');
@@ -210,7 +224,7 @@ function call(name, args) {
             }
             if (!pending.delete(id)) return;
             fs.rmSync(request, {force: true});
-            reject(Error('Brak odpowiedzi Paper; przed ponowieniem sprawdź status.'));
+            reject(Error(pl ? 'Brak odpowiedzi Paper; przed ponowieniem sprawdź status.' : 'No reply from Paper. Check status before retrying.'));
         }, 9000);
         pending.set(id, {resolve, reject, timer: timeout});
         try {
@@ -232,14 +246,17 @@ async function handle({method, params = {}, id}) {
     switch (method) {
         case 'server/discover':
             return result(id, {
-                _meta: {'io.modelcontextprotocol/serverInfo': {name: 'AuroraAiCraft', version: '1.0.1'}},
+                _meta: {'io.modelcontextprotocol/serverInfo': {name: 'AuroraAiCraft', version: '1.1.0'}},
                 supportedVersions: ['2026-07-28'],
                 capabilities: {tools: {}, extensions: {'io.modelcontextprotocol/events': {}}}
             });
         case 'ping':
             return result(id, {});
         case 'tools/list':
-            return result(id, {tools, ttlMs: 60000, cacheScope: 'private'});
+            return result(id, {
+                tools: polish() ? tools : tools.map(t => ({...t, description: descriptionsEn[t.name]})),
+                ttlMs: 60000, cacheScope: 'private'
+            });
         case 'tools/call': {
             try {
                 const value = await call(params.name, params.arguments || {});
@@ -249,9 +266,9 @@ async function handle({method, params = {}, id}) {
             }
         }
         case 'events/list':
-            return result(id, {events: [eventType]});
+            return result(id, {events: [polish() ? eventType : {...eventType, description: 'Player feedback about a Minecraft build.'}]});
         case 'events/stream': {
-            if (params.name !== eventName) return send({id, error: {code: -32602, message: 'Nieznane zdarzenie'}});
+            if (params.name !== eventName) return send({id, error: {code: -32602, message: polish() ? 'Nieznane zdarzenie' : 'Unknown event'}});
             const cursor = params.cursor || String(Date.now() - 1);
             subscriptions.set(id, {cursor, since: Date.now() - Math.min(params.maxAgeMs ?? 3600000, 3600000)});
             notify(id, 'active', {cursor, truncated: false, heartbeatMs: 10000});

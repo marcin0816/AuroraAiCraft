@@ -29,12 +29,14 @@ final class Mailbox implements AutoCloseable {
     private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
     private final Path root;
     private final AuroraAiCraft plugin;
+    private final Messages messages;
     private final Gson gson = new Gson();
     private long lastEvent;
     private volatile long listener;
 
-    Mailbox(AuroraAiCraft plugin) throws IOException {
+    Mailbox(AuroraAiCraft plugin, Messages messages) throws IOException {
         this.plugin = plugin;
+        this.messages = messages;
         root = plugin.getDataFolder().toPath();
         for (String name : new String[]{"events", "requests", "replies", "plans"})
             Files.createDirectories(root.resolve(name));
@@ -57,7 +59,7 @@ final class Mailbox implements AutoCloseable {
             try {
                 write(file, data);
             } catch (IOException e) {
-                plugin.getLogger().warning("Cannot write " + file + ": " + e.getMessage());
+                plugin.getLogger().warning(messages.text("mail.write", file, e.getMessage()));
             }
         });
     }
@@ -80,13 +82,12 @@ final class Mailbox implements AutoCloseable {
     }
 
     private JsonObject read(Path file) throws IOException {
-        require(Files.isRegularFile(file) && !Files.isSymbolicLink(file) && Files.size(file) <= 8_000_000,
-                "Nie znaleziono pliku lub przekroczono 8 MB.");
+        require(Files.isRegularFile(file) && !Files.isSymbolicLink(file) && Files.size(file) <= 8_000_000, "error.file");
         return JsonParser.parseString(Files.readString(file)).getAsJsonObject();
     }
 
     private Plan plan(String name) throws IOException {
-        require(name.matches("[a-z0-9_-]{1,48}"), "Niepoprawna nazwa planu.");
+        require(name.matches("[a-z0-9_-]{1,48}"), "error.name");
         return Plan.parse(read(root.resolve("plans").resolve(name + ".json")));
     }
 
@@ -96,7 +97,7 @@ final class Mailbox implements AutoCloseable {
                 Plan demo = plan("aurora");
                 sync(() -> ready.accept(demo));
             } catch (Exception e) {
-                sync(() -> failed.accept("Brak poprawnego planu plans/aurora.json."));
+                sync(() -> failed.accept(messages.text("error.demo")));
             }
         });
     }
@@ -117,7 +118,7 @@ final class Mailbox implements AutoCloseable {
                 }
             }
         } catch (Exception e) {
-            plugin.getLogger().warning("Mailbox: " + e.getMessage());
+            plugin.getLogger().warning(messages.text("mail.error", e.getMessage()));
         }
     }
 
@@ -152,9 +153,8 @@ final class Mailbox implements AutoCloseable {
         });
     }
 
-    static Map<String, String> error(Exception e) {
-        return Map.of("error", e instanceof IllegalArgumentException && e.getMessage() != null
-                ? e.getMessage() : "Niepoprawne dane żądania: " + e.getClass().getSimpleName());
+    private Map<String, String> error(Exception e) {
+        return Map.of("error", messages.error(e));
     }
 
     @Override

@@ -3,6 +3,7 @@
   "sections": [
     {
       "label": "Podstawa • taras nad wodą",
+      "labelEn": "Foundation • waterside terrace",
       "cells": [
         [-5,0,-25,"deepslate_tiles",5,0,-25],
         [-8,0,-24,"deepslate_tiles",8,0,-24],
@@ -317,6 +318,7 @@
     },
     {
       "label": "Mozaika • róża wiatrów",
+      "labelEn": "Mosaic • compass rose",
       "cells": [
         [-3,0,-5,"deepslate_tiles",3,0,-5],
         [-5,0,-4,"deepslate_tiles",5,0,-4],
@@ -563,6 +565,7 @@
     },
     {
       "label": "Schody i podium",
+      "labelEn": "Steps and platform",
       "cells": [
         [-14,1,-15,"stone_bricks",14,1,-1],
         [-14,1,-1,"quartz_bricks",14,1,-1],
@@ -633,6 +636,7 @@
     },
     {
       "label": "Bliźniacze obserwatoria",
+      "labelEn": "Twin observatories",
       "cells": [
         [-16,1,-14,"polished_deepslate",-14,1,-14],
         [-18,1,-13,"polished_deepslate",-12,1,-13],
@@ -1086,6 +1090,7 @@
     },
     {
       "label": "Astrolabium • kamienny łuk",
+      "labelEn": "Astrolabe • stone arch",
       "cells": [
         [-4,3,-10,"dark_prismarine",4,3,-6],
         [-6,4,-10,"dark_prismarine",6,4,-6],
@@ -1355,6 +1360,7 @@
     },
     {
       "label": "Zawieszona gwiazda polarna",
+      "labelEn": "Floating North Star",
       "cells": [
         [0,8,-8,"gold_block",0,8,-7],
         [0,9,-8,"gold_block",0,9,-7],
@@ -1405,6 +1411,7 @@
     },
     {
       "label": "Kolumnady i latarnie",
+      "labelEn": "Colonnades and lanterns",
       "cells": [
         [-19,1,-2,"polished_deepslate",-17,1,-2],
         [-20,1,-1,"polished_deepslate",-16,1,-1],
@@ -1852,6 +1859,7 @@
     },
     {
       "label": "Kwitnące ogrody",
+      "labelEn": "Gardens in bloom",
       "cells": [
         [-24,0,-7,"stone_bricks",-20,0,-7],
         [-25,0,-6,"stone_bricks",-19,0,-6],

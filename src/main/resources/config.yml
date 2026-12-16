@@ -1,13 +1,21 @@
-# Use the authenticated Minecraft UUID of the single designer.
-# Leave blank to keep the bridge disabled. Only use in a dedicated building world.
+# auto: Minecraft client language (Polish or English; fallback: English).
+# auto: język klienta Minecraft (polski lub angielski, domyślnie angielski).
+# Force a language / Wymuś język: pl | en
+language: auto
+# UUID of the one authorized player. Blank disables the bridge.
+# UUID jednego uprawnionego gracza. Puste pole wyłącza połączenie.
 owner-uuid: ''
+# Dedicated building world / Osobny świat do budowania
 world: studio
 center-x: 0
 center-z: 0
 # Surface Y. Plans use relative Y: 0 = surface, 1 = first block above it.
+# Wysokość gruntu. W planach 0 = powierzchnia, 1 = pierwszy blok nad nią.
 floor-y: 63
 blocks-per-tick: 12
 # Ordinary owner chat in the studio becomes feedback. /ai <text> works in either mode.
+# Przekazuj zwykły czat gracza w pracowni. /ai <tekst> działa w obu trybach.
 forward-chat: false
 # Optional on a dedicated flat creative server. Does not change other worlds.
+# Opcjonalny tryb pracowni dla osobnego, płaskiego świata kreatywnego.
 studio-mode: false
