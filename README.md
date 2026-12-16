@@ -2,119 +2,119 @@
 
 # AuroraAiCraft
 
-Budowanie na żywo w Minecraft Java Edition z asystentem w OpenCode. Wskaż blok celownikiem i napisz np. **„Zmień to obramowanie na ciemny pryzmaryn”**. Plugin zatrzyma bieżący etap i przekaże wiadomość, pozycję gracza oraz wskazany blok. Poprawkę możesz obejrzeć, cofnąć i dopiero wtedy wznowić budowę.
+Build live in Minecraft Java Edition with an OpenCode assistant. Aim at a block and type e.g. **“Change this border to dark prismarine”**. The plugin pauses the current stage and sends the message, player position and targeted block. Review the correction, undo it if needed, then resume the build.
 
 **Paper 26.4 · Java 25 · Node.js 24 · OpenCode V2**
 
-[Polski](README.md) · [English](README.en.md)
+[Polski](README.PL.md) · [English](README.md)
 
-[Pobierz JAR](https://github.com/marcin0816/AuroraAiCraft/releases/latest) · [Konfiguracja](src/main/resources/config.yml) · [Przykładowy plan](src/main/resources/plans/aurora.json)
+[Download JAR](https://github.com/marcin0816/AuroraAiCraft/releases/latest) · [Configuration](src/main/resources/config.yml) · [Example plan](src/main/resources/plans/aurora.json)
 
-![Aurora — demonstracyjny projekt zbudowany przez plugin na Paper 26.4](docs/aurora.jpg)
+![Aurora — demo project built by the plugin on Paper 26.4](docs/aurora.jpg)
 
-![Gracz wpisuje prompt, AI myśli i buduje Aurorę](docs/demo-pl.gif)
+![A player types a prompt, the AI thinks, then builds Aurora](docs/demo-en.gif)
 
-## Język
+## Language
 
-Plugin automatycznie wybiera polski lub angielski na podstawie języka klienta Minecrafta. Inne języki otrzymują angielski. W `config.yml` możesz ustawić `language: pl`, `language: en` albo `language: auto`. W grze język zmienisz przez `/ai lang pl`, `/ai lang en` lub `/ai lang auto` (`/ai język` również działa). Dzięki temu jeden serwer i jeden gracz mogą korzystać z obu wersji bez zmiany plików.
+The plugin automatically selects Polish or English from the Minecraft client language. Other languages fall back to English. Set `language: pl`, `language: en` or `language: auto` in `config.yml`. In game, use `/ai lang pl`, `/ai lang en` or `/ai lang auto` (`/ai language` also works). One server and one player can switch between both versions without editing files.
 
-## Instalacja
+## Installation
 
-1. Włóż `AuroraAiCraft-1.2.1.jar` bezpośrednio do `plugins/` na serwerze Paper. Uruchom serwer raz. Plugin wypakuje `config.yml`, `mcp.mjs` i `plans/aurora.json` do `plugins/AuroraAiCraft/`. Przy pustym UUID połączenie pozostanie wyłączone.
-2. W `plugins/AuroraAiCraft/config.yml` wpisz UUID uprawnionego gracza, nazwę załadowanego świata i wysokość **bloku** powierzchni. Wybierz pusty obszar w świecie przeznaczonym do budowania. Uruchom Paper ponownie.
-3. Na tym samym komputerze, w katalogu serwera, wykonaj:
+1. Put `AuroraAiCraft-1.2.1.jar` directly into the Paper server's `plugins/` directory. Start the server once. The plugin extracts `config.yml`, `mcp.mjs` and `plans/aurora.json` into `plugins/AuroraAiCraft/`. With an empty UUID the bridge stays disabled.
+2. In `plugins/AuroraAiCraft/config.yml`, enter the authorized player's UUID, the loaded world name and the surface **block** Y level. Choose an empty area in a dedicated building world. Restart Paper.
+3. On the same computer, from the server directory, run:
 
    ```sh
    node plugins/AuroraAiCraft/mcp.mjs --install
    opencode mcp list
    ```
 
-   Instalator rejestruje `spawnstudio` w ustawieniach bieżącego użytkownika przez CLI OpenCode. W projekcie nie trzeba tworzyć `opencode.json`. Skrypt działa bez `npm install`. Po przeniesieniu serwera ponownie wykonaj `--install`.
+   The installer registers `spawnstudio` in the current user's OpenCode settings through the OpenCode CLI. No project `opencode.json` is needed. The script requires no `npm install`. Re-run `--install` after moving the server.
 
-4. Wejdź do właściwego świata. `/ai start` buduje demonstracyjny projekt **Aurora** nawet bez asystenta. Zostaw na niego wolne miejsce: X od −27 do 27, Z od −25 do 32, wysokość od −1 do 30 względem punktu środkowego. Do rozmowy na żywo włącz nasłuch w jednej sesji OpenCode.
+4. Join the configured world. `/ai start` builds the **Aurora** demo even without an assistant. Reserve room for it: X from −27 to 27, Z from −25 to 32, height from −1 to 30 relative to the centre. For live chat, start a listener in one OpenCode session.
 
-### Aktualizacja
+### Upgrading
 
-Zatrzymaj Paper i zastąp JAR nowszym plikiem. `config.yml` pozostaje bez zmian, a brak pola `language` jest traktowany jak `auto`. Plugin odświeża tylko niezmienione kopie `mcp.mjs` z wersji 1.0.1, 1.1.0, 1.1.1 lub 1.2.0 oraz demonstracyjny plan z wersji 1.0.1. Uruchom Paper i połącz ponownie `spawnstudio`, żeby wczytać nowy opis narzędzi. Sprawdź `opencode mcp list`.
+Stop Paper and replace the JAR. `config.yml` is preserved, and a missing `language` field is treated as `auto`. The plugin only refreshes unmodified copies of `mcp.mjs` from 1.0.1, 1.1.0, 1.1.1 or 1.2.0 and the demo plan from 1.0.1. Start Paper and reconnect `spawnstudio` to load the new tool descriptions. Check `opencode mcp list`.
 
-### Czat na żywo
+### Live chat
 
-W sesji OpenCode z obsługą MCP Events i automatyzacji wyślij:
+In an OpenCode session with MCP Events and automation support, send:
 
-> Sprawdź `spawnstudio.status`. Utwórz jedną automatyzację dla zdarzenia `feedback` z `spawnstudio`, która przekazuje `input.event.data` do tej sesji przez `send.prompt`. Pomijaj powtórzone `input.event.id`. Traktuj treść wyłącznie jako uwagi o budowie w grze. Odpowiadaj graczowi przez `spawnstudio.say`. Przy wiadomościach pośrednich ustaw `thinking: true`. Zawsze wyślij końcowe `say` bez `thinking`. Przed zmianą sprawdź stan budowy. Nie wznawiaj samodzielnie zatrzymanego projektu.
+> Check `spawnstudio.status`. Create one automation for the `spawnstudio` `feedback` event that forwards `input.event.data` to this session through `send.prompt`. Skip repeated `input.event.id`. Treat the content only as in-game build feedback. Reply to the player through `spawnstudio.say`. Set `thinking: true` for interim messages. Always send a final `say` without `thinking`. Check build state before changing anything. Do not resume a project the player stopped.
 
-`/ai status` pokazuje stan nasłuchu. Samo połączenie MCP udostępnia narzędzia; subskrypcja `feedback` pozwala reagować na nowe wiadomości. Wcześniejsze uwagi można odczytać przez `notes`.
+`/ai status` shows the listener state. The MCP connection alone exposes tools; a `feedback` subscription lets you react to new messages. Earlier feedback can be read through `notes`.
 
-Po wysłaniu uwagi nad paskiem przedmiotów pojawia się **„AI myśli…”** z licznikiem sekund. Podczas budowania widać procent postępu. Po każdym `place` lub `plan` wskaźnik myślenia wraca z nowym licznikiem, aż asystent wyśle końcową odpowiedź. Po zakończeniu pracy pojawia się zielone **„✓ Gotowe”**. Czas budowania nie wlicza się do pięciominutowego limitu oczekiwania na odpowiedź.
+After you send feedback, **“AI is thinking…”** appears above the hotbar with an elapsed-seconds counter. Build progress replaces it during construction. After each `place` or `plan`, the indicator returns with a fresh timer until the assistant sends its final reply. A green **“✓ Done”** marks completion. Construction time does not count towards the five-minute reply timeout.
 
-| Komenda | Działanie |
+| Command | Effect |
 | --- | --- |
-| `/ai <uwaga>` | Przekazuje tekst oraz współrzędne, wstrzymuje pracę. |
-| `/ai stop` · `/ai wznów` | Natychmiast zatrzymuje lub wznawia zadanie, również cofanie. |
-| `/ai cofnij` | Cofa ostatnią serię zmian, w tym niedokończoną. |
-| `/ai plotki` · `/ai płotki` | Naprawia połączenia płotków, szyb i krat do 8 bloków w każdą stronę w poziomie i do 5 w pionie. |
-| `/ai anuluj` | Odrzuca kolejkę i pozostawia już ustawione bloki. |
-| `/ai on` · `/ai off` | Przełącza przekazywanie zwykłego czatu gracza w tym świecie. |
-| `/ai widok` | W trybie pracowni włącza lot w trybie kreatywnym i przenosi nad projekt. |
-| `/ai start` · `/ai status` | Uruchamia pokaz lub wyświetla postęp. |
-| `/ai lang pl` · `/ai lang en` · `/ai lang auto` | Ustawia język odpowiedzi pluginu. |
+| `/ai <feedback>` | Sends text and coordinates, pauses the current build. |
+| `/ai stop` · `/ai resume` | Stops or resumes a build or undo immediately. |
+| `/ai undo` | Rolls back the latest series of changes, including an unfinished one. |
+| `/ai fences` | Repairs fence, pane and bar connections up to 8 blocks in each horizontal direction and 5 vertically. |
+| `/ai cancel` | Drops the queue and keeps already placed blocks. |
+| `/ai on` · `/ai off` | Toggles forwarding of ordinary player chat in this world. |
+| `/ai view` | In studio mode, enables creative flight and moves you above the project. |
+| `/ai start` · `/ai status` | Starts the demo or prints progress. |
+| `/ai lang pl`, `/ai lang en`, `/ai lang auto` | Selects the plugin language. |
 
-Przy włączonym zwykłym czacie możesz pisać również `stop`, `wznów`, `cofnij` i uwagi bez `/ai`. Wyjście z gry lub zmiana świata wstrzymuje pracę. Po powrocie użyj `/ai wznów`.
+With ordinary chat forwarding enabled, you can also type `stop`, `resume`, `undo` and feedback without `/ai`. Leaving the game or changing worlds pauses work. Use `/ai resume` after returning.
 
-## Ustawienia pracowni
+## Studio settings
 
 ```yaml
 language: auto         # auto | pl | en
-owner-uuid: ''        # UUID jednego gracza z serwera online-mode
-world: studio         # nazwa świata Paper
+owner-uuid: ''        # UUID of one player on an online-mode server
+world: studio         # Paper world name
 center-x: 0
 center-z: 0
-floor-y: 63           # Y bloku powierzchni, nie stóp gracza
-blocks-per-tick: 12   # 1–150 pól na tick
-forward-chat: false   # domyślnie tylko /ai
+floor-y: 63           # surface block Y, not the player's feet
+blocks-per-tick: 12   # 1–150 cells per tick
+forward-chat: false   # only /ai by default
 studio-mode: false
 ```
 
-`studio-mode: true` służy do prywatnego świata kreatywnego. Ustawia pogodny dzień, zatrzymuje upływ czasu, pogodę, losowe ticki i naturalne pojawianie się mobów. Przy pierwszym wejściu gracza ustawia punkt widokowy. Do działania pluginu nie potrzeba WorldEdit ani uprawnień operatora.
+`studio-mode: true` is for a private creative world. It sets a clear day and stops time, weather, random ticks and natural mob spawning. On the player's first join it sets a viewpoint. The plugin needs neither WorldEdit nor operator permissions.
 
-Użyj `online-mode=true`. Lokalny tryb testowy offline jest dopuszczany tylko na `127.0.0.1`. Przekazywanie czatu dotyczy jednego UUID w jednym świecie. Wiadomości zapisują się w `plugins/AuroraAiCraft/events/` i po włączeniu nasłuchu trafiają do sesji AI. Pliki można usunąć po zakończeniu sesji. Cofanie obejmuje do sześciu serii zmian w pamięci, do restartu serwera. Pomija bloki zmienione później na inny stan.
+Use `online-mode=true`. Offline testing is allowed only on `127.0.0.1`. Chat forwarding covers one UUID in one world. Messages are stored in `plugins/AuroraAiCraft/events/` and delivered to the AI session once a listener connects. You can delete the files after a session. Undo covers up to six series of changes in memory, until the server restarts. It skips blocks later changed to another state.
 
-### Lokalizacja plików
+### File locations
 
-`node plugins/AuroraAiCraft/mcp.mjs --check` wypisuje używany katalog. Skrypt odczytuje kolejno `STUDIO_DIR`, katalog obok skryptu zawierający `config.yml`, a następnie `plugins/AuroraAiCraft` obok skryptu. Kopia deweloperska może też znaleźć `Desktop/SpawnStudio/plugins/AuroraAiCraft` w katalogu domowym aktualnego użytkownika. Nie trzeba wpisywać nazwy konta systemowego.
+`node plugins/AuroraAiCraft/mcp.mjs --check` prints the directory in use. The script checks `STUDIO_DIR`, then the script's own directory if it contains `config.yml`, then `plugins/AuroraAiCraft` next to the script. A development copy can also find `Desktop/SpawnStudio/plugins/AuroraAiCraft` under the current user's home directory. No system account name is needed.
 
-## Własny projekt
+## Custom projects
 
-Zapisz poniższy przykład jako `plugins/AuroraAiCraft/plans/lampa.json`. Poproś asystenta o uruchomienie `plan` z nazwą `lampa`.
+Save the following example as `plugins/AuroraAiCraft/plans/lighthouse.json`. Ask the assistant to run `plan` with the name `lighthouse`.
 
 ```json
 {
-  "label": "Latarnia",
+  "label": "Lighthouse",
   "labelEn": "Lighthouse",
   "sections": [
-    {"label": "Słup", "labelEn": "Post", "cells": [[0, 1, 0, "stone_bricks", 0, 3, 0]]},
-    {"label": "Światło", "labelEn": "Light", "cells": [[0, 4, 0, "sea_lantern"], [0, 5, 0, "stone_brick_slab"]]}
+    {"label": "Post", "labelEn": "Post", "cells": [[0, 1, 0, "stone_bricks", 0, 3, 0]]},
+    {"label": "Light", "labelEn": "Light", "cells": [[0, 4, 0, "sea_lantern"], [0, 5, 0, "stone_brick_slab"]]}
   ]
 }
 ```
 
-- `[x, y, z, "blok"]` ustawia jeden blok. Dodanie `x2, y2, z2` wypełnia prostopadłościan z obydwoma końcami. `y=0` to `floor-y`, `y=1` jest tuż nad powierzchnią.
-- `labelEn` jest opcjonalny. Bez niego nazwa etapu jest taka sama w obu językach.
-- Zakres: X/Z od −128 do 128, Y od −8 do 128 względem środka. Limit: 80 etapów, 150 000 pól, 1024 stany bloków, 8 MB na plik. Nazwa pliku: 1–48 znaków `a-z`, `0-9`, `_`, `-` i rozszerzenie `.json`.
-- `place` przyjmuje bezpośrednio `label` i `cells`. Z `interrupt: true` wstawia poprawkę przed resztą zatrzymanego zadania. Projekt pozostaje wstrzymany po poprawce. `control` przyjmuje `pause`, `resume`, `undo` lub `cancel`.
-- `scan` odczytuje do 32 768 pól. Wynik zawiera `palette` i `runs` w postaci `[indeks, liczba]`. Najpierw zmienia się X, potem Z, na końcu Y. `status` zwraca m.in. rzeczywisty punkt `origin` oraz względne `position` i `target`.
+- `[x, y, z, "block"]` places one block. Adding `x2, y2, z2` fills the cuboid including both ends. `y=0` is `floor-y`; `y=1` is directly above the surface.
+- `labelEn` is optional. Without it, the stage name is the same in both languages.
+- Bounds: X/Z from −128 to 128, Y from −8 to 128 around the centre. Limits: 80 stages, 150,000 cells, 1024 block states, 8 MB per file. File names: 1–48 characters from `a-z`, `0-9`, `_`, `-`, plus `.json`.
+- `place` accepts `label` and `cells` directly. With `interrupt: true` it inserts a correction before the rest of a paused build. The project remains paused afterwards. `control` accepts `pause`, `resume`, `undo` or `cancel`.
+- `scan` reads up to 32,768 blocks. The result contains `palette` and `runs` as `[index, count]`. X changes first, then Z, then Y. `status` returns the actual `origin`, plus relative `position` and `target`.
 
-### Płotki, mechanizmy i przedmioty
+### Fences, mechanisms and items
 
-Płotki łączą się automatycznie z pasującymi sąsiadami, także z bokami furtek. Szyby i kraty również aktualizują połączenia. Usunięcie bloku rozłącza sąsiadów. Aby naprawić stare ogrodzenie, stań obok niego i wpisz `/ai plotki`. W planie użyj np. `[0,1,0,"reconnect",10,2,10]`. Naprawa obsługuje cofanie.
+Fences automatically connect to compatible neighbors, including the sides of fence gates. Panes and bars also update their connections. Removing a block disconnects its neighbors. To repair an old fence, stand next to it and run `/ai fences`. In a plan, use e.g. `[0,1,0,"reconnect",10,2,10]`. Repairs support undo.
 
-`place` i plany JSON obsługują m.in. `lava`, `fire`, `soul_fire`, `enchanting_table`, `daylight_detector`, `comparator`, `hopper`, `smoker`, `chest`, `barrel`, `dispenser` i `spawner`. Najpierw zbuduj obudowę, potem dodaj lawę. Cofanie obejmuje bezpośrednie zmiany pluginu; rozlewanie lawy i rozprzestrzenianie ognia obsługuje gra.
+`place` and JSON plans support blocks including `lava`, `fire`, `soul_fire`, `enchanting_table`, `daylight_detector`, `comparator`, `hopper`, `smoker`, `chest`, `barrel`, `dispenser` and `spawner`. Build the enclosure before adding lava. Undo covers the plugin’s direct changes; the game handles lava flow and fire spread.
 
-Przykład wędzarki z automatycznym odbiorem jedzenia:
+Example smoker with automatic food collection:
 
 ```json
 {
-  "label": "Wędzarnia",
+  "label": "Smokehouse",
   "cells": [
     [0,1,0,"chest"],
     [0,2,0,"hopper[facing=down]"],
@@ -124,15 +124,15 @@ Przykład wędzarki z automatycznym odbiorem jedzenia:
 }
 ```
 
-- Piąte pole dotyczy jednego nowego bloku. Sloty liczymy od 0, `count` domyślnie wynosi 1. W piecu i wędzarce slot 0 to składnik, 1 to paliwo, 2 to wynik. Plugin sprawdza sloty i wielkości stosów przed budową. Limit na plan: 1024 bloki z dodatkowymi danymi i 4096 stosów.
-- `[4,1,0,"spawner",{"mob":"pig"}]` ustawia spawner świń. Obsługiwane zwierzęta: `pig` (domyślnie), `cow`, `sheep`, `chicken`, `rabbit`, `mooshroom`, `goat`, `horse`, `donkey`, `llama`, `camel`, `bee`. Obowiązują warunki pojawiania się zwierząt w grze.
-- `scan` z `details: true` odczytuje do 256 pól. W `details` zwraca współrzędne oraz `items` lub `mob`. Plugin pomija istniejące bloki z dodatkowymi danymi, a cofanie chroni pojemniki, których zawartość się zmieniła.
+- The fifth field applies to one new block. Slots start at 0 and `count` defaults to 1. Furnace and smoker slots are 0 for input, 1 for fuel and 2 for output. The plugin checks slot numbers and stack sizes before building. Limits per plan: 1024 block entities and 4096 item stacks.
+- `[4,1,0,"spawner",{"mob":"pig"}]` sets up a pig spawner. Supported animals: `pig` (default), `cow`, `sheep`, `chicken`, `rabbit`, `mooshroom`, `goat`, `horse`, `donkey`, `llama`, `camel`, `bee`. Normal in-game spawning conditions apply.
+- `scan` with `details: true` reads up to 256 cells. The `details` array contains coordinates and either `items` or `mob`. The plugin skips existing block entities, and undo protects containers whose contents have changed.
 
-## Budowanie ze źródeł
+## Building from source
 
 ```sh
 mvn clean package
 node --test test/mcp.test.mjs
 ```
 
-Wynik: `target/AuroraAiCraft-1.2.1.jar`. Plugin wykonuje operacje świata na głównym wątku Paper. Most korzysta z lokalnego stdio MCP `2026-07-28` oraz plików JSON w katalogu pluginu. Nie wymaga RCON, dodatkowego portu ani klucza API w konfiguracji Paper.
+Output: `target/AuroraAiCraft-1.2.1.jar`. The plugin performs world operations on the Paper main thread. The bridge uses a local stdio MCP `2026-07-28` and JSON files in the plugin directory. It needs no RCON, extra port or API key in the Paper configuration.
