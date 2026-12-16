@@ -1,0 +1,255 @@
+package dc.marcin0816.AiMcpPlugin.aiMcpPlugin;
+
+import com.google.gson.JsonObject;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.TileState;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.Player;
+
+import java.util.*;
+import java.util.function.Consumer;
+
+import static dc.marcin0816.AiMcpPlugin.aiMcpPlugin.Plan.require;
+
+/**
+ * All world access, including undo, stays on the Paper thread.
+ */
+final class Studio {
+    private final World world;
+    private final int cx, floor, cz, speed;
+    private final Consumer<String> announce;
+    private final Deque<Run> jobs = new ArrayDeque<>();
+    private final Deque<Deque<Change>> history = new ArrayDeque<>();
+    private Deque<Change> undo;
+    private boolean paused;
+    private int conflicts;
+
+    private record Change(Block block, BlockData before, BlockData after) {
+    }
+
+    private static final class Run {
+        final Plan plan;
+        final Map<String, BlockData> palette = new HashMap<>();
+        final Deque<Change> previous;
+        int section, box, index, done, skipped;
+        Deque<Change> journal;
+
+        Run(Plan plan, Deque<Change> previous) {
+            this.plan = plan;
+            this.previous = previous;
+            for (var stage : plan.sections())
+                for (var item : stage.boxes()) {
+                    palette.computeIfAbsent(item.block(), name -> {
+                        BlockData data = Bukkit.createBlockData(name.contains(":") ? name : "minecraft:" + name);
+                        String type = data.getMaterial().getKey().getKey();
+                        require(!type.endsWith("command_block") && !Set.of("structure_block", "jigsaw", "structure_void",
+                                        "end_portal", "end_gateway", "nether_portal", "spawner", "trial_spawner",
+                                        "tnt", "lava", "fire", "soul_fire", "sculk_catalyst").contains(type),
+                                "Blok niedostępny w pracowni: " + type);
+                        require(!(data.createBlockState() instanceof TileState),
+                                "Nie można wstawiać bloków z dodatkowymi danymi: " + type);
+                        return data;
+                    });
+                    require(palette.size() <= 1024, "Limit 1024 stanów bloków.");
+                }
+        }
+    }
+
+    Studio(World world, int cx, int floor, int cz, int speed, Consumer<String> announce) {
+        require(floor >= world.getMinHeight() + 8 && floor < world.getMaxHeight() - 128, "Sprawdź floor-y.");
+        require(cx >= -29_999_800 && cx <= 29_999_800 && cz >= -29_999_800 && cz <= 29_999_800,
+                "Niepoprawny środek pracowni.");
+        this.world = world;
+        this.cx = cx;
+        this.floor = floor;
+        this.cz = cz;
+        this.speed = Math.clamp(speed, 1, 150);
+        this.announce = announce;
+    }
+
+    Location lookout() {
+        return new Location(world, cx + 0.5, floor + 23.5, cz + 42.5, 180, 25);
+    }
+
+    private Block block(int x, int y, int z) {
+        return world.getBlockAt(cx + x, floor + y, cz + z);
+    }
+
+    private List<Integer> position(Location l) {
+        return List.of(l.getBlockX() - cx, l.getBlockY() - floor, l.getBlockZ() - cz);
+    }
+
+    boolean busy() {
+        return undo != null || !jobs.isEmpty();
+    }
+
+    boolean running() {
+        return busy() && !paused;
+    }
+
+    void pause() {
+        if (busy()) paused = true;
+    }
+
+    void start(Plan plan, boolean replace, boolean interrupt) {
+        require(undo == null, "Najpierw dokończ cofanie.");
+        require(jobs.isEmpty() || replace || (interrupt && paused && jobs.size() == 1),
+                "Projekt już trwa. Wstrzymaj go przed nałożeniem poprawki.");
+        Run run = new Run(plan, history.peek()); // Validate the entire palette before replacing a pending plan.
+        if (replace) jobs.clear();
+        jobs.push(run);
+        paused = false;
+        announce.accept(plan.label() + " • " + plan.size() + " pól. Wstrzymaj przez /ai stop.");
+    }
+
+    void control(String action) {
+        switch (action) {
+            case "pause" -> {
+                pause();
+                announce.accept(busy() ? "Pauza. Użyj /ai wznów lub /ai cofnij." : "Brak aktywnej budowy.");
+            }
+            case "resume" -> {
+                require(busy(), "Brak wstrzymanego zadania.");
+                paused = false;
+                announce.accept("Wracam do pracy.");
+            }
+            case "cancel" -> {
+                require(undo == null, "Cofanie można wstrzymać lub wznowić.");
+                jobs.clear();
+                paused = false;
+                announce.accept("Anulowano pozostałe etapy. Dotychczasowe zmiany można cofnąć.");
+            }
+            case "undo" -> {
+                require(undo == null, "Cofanie już trwa.");
+                if (!jobs.isEmpty()) {
+                    Run active = jobs.getFirst();
+                    // A completed correction can sit above a still-paused job in the undo stack.
+                    if (history.peek() == active.journal || history.peek() == active.previous || history.isEmpty())
+                        jobs.pop();
+                    if (history.peek() == active.previous || history.isEmpty()) {
+                        paused = !jobs.isEmpty();
+                        announce.accept("Anulowano zadanie przed pierwszą zmianą.");
+                        return;
+                    }
+                }
+                require(!history.isEmpty(), "Brak zmian do cofnięcia.");
+                undo = history.pop();
+                conflicts = 0;
+                paused = false;
+                announce.accept("Cofam ostatnie zmiany: " + undo.size() + ".");
+            }
+            default -> throw new IllegalArgumentException("Nieznane działanie.");
+        }
+    }
+
+    void tick() {
+        if (!running()) return;
+        long deadline = System.nanoTime() + 3_000_000;
+        int budget = undo == null ? speed : Math.max(100, speed);
+        for (int i = 0; i < budget && System.nanoTime() < deadline; i++) {
+            if (undo != null) {
+                Change c = undo.pop();
+                if (c.block.getBlockData().equals(c.after)) c.block.setBlockData(c.before, false);
+                else conflicts++;
+                if (undo.isEmpty()) {
+                    undo = null;
+                    paused = !jobs.isEmpty();
+                    announce.accept("Cofnięto. Pominięte późniejsze zmiany: " + conflicts + "." + (paused ? " Kontynuuj przez /ai wznów." : ""));
+                    return;
+                }
+                continue;
+            }
+            Run run = jobs.getFirst();
+            var stage = run.plan.sections().get(run.section);
+            if (run.box == 0 && run.index == 0)
+                announce.accept((run.section + 1) + "/" + run.plan.sections().size() + " • " + stage.label());
+            Plan.Box b = stage.boxes().get(run.box);
+            int n = run.index;
+            Block target = block(b.x() + n % b.dx(), b.y() + n / (b.dx() * b.dz()), b.z() + n / b.dx() % b.dz());
+            BlockData next = run.palette.get(b.block());
+            BlockData old = target.getBlockData();
+            if (!old.equals(next)) {
+                if (target.getState(false) instanceof TileState) run.skipped++;
+                else {
+                    if (run.journal == null || run.journal != history.peek()) {
+                        run.journal = new ArrayDeque<>();
+                        history.push(run.journal);
+                        while (history.size() > 6) history.removeLast();
+                    }
+                    target.setBlockData(next, false);
+                    run.journal.push(new Change(target, old, next));
+                }
+            }
+            run.done++;
+            if (++run.index == b.volume()) {
+                run.index = 0;
+                if (++run.box == stage.boxes().size()) {
+                    run.box = 0;
+                    if (++run.section == run.plan.sections().size()) {
+                        jobs.pop();
+                        paused = !jobs.isEmpty();
+                        announce.accept("Gotowe: " + run.plan.label() + "."
+                                + (run.skipped > 0 ? " Zachowane bloki z danymi: " + run.skipped + "." : "")
+                                + (paused ? " Wróć do projektu przez /ai wznów." : " Napisz /ai <uwaga>, aby zgłosić poprawkę."));
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    String progress() {
+        if (!busy()) return "Gotowe do pracy";
+        String prefix = paused ? "Pauza • " : "";
+        if (undo != null) return prefix + "Cofanie • pozostało " + undo.size();
+        Run run = jobs.getFirst();
+        return prefix + run.plan.sections().get(run.section).label() + " • " + (run.done * 100 / run.plan.size()) + "%";
+    }
+
+    Map<String, Object> context(Player p) {
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("world", world.getName());
+        state.put("origin", List.of(cx, floor, cz));
+        state.put("online", p != null);
+        state.put("busy", busy());
+        state.put("progress", progress());
+        state.put("paused", paused);
+        state.put("undoSteps", history.size());
+        if (p != null) {
+            state.put("position", position(p.getLocation()));
+            state.put("direction", p.getFacing().name());
+            Block target = p.getTargetBlockExact(80);
+            if (target != null) {
+                state.put("target", position(target.getLocation()));
+                state.put("block", target.getBlockData().getAsString(true));
+            }
+        }
+        return state;
+    }
+
+    Map<String, Object> scan(JsonObject args) {
+        int x = Plan.number(args.get("x")), y = Plan.number(args.get("y")), z = Plan.number(args.get("z"));
+        int dx = Plan.number(args.get("dx")), dy = Plan.number(args.get("dy")), dz = Plan.number(args.get("dz"));
+        require(dx > 0 && dx <= 257 && dy > 0 && dy <= 137 && dz > 0 && dz <= 257 && dx * dy * dz <= 32768, "Zbyt duży obszar odczytu.");
+        Plan.checkPoint(x, y, z);
+        Plan.checkPoint(x + dx - 1, y + dy - 1, z + dz - 1);
+        Map<String, Integer> palette = new LinkedHashMap<>();
+        List<int[]> runs = new ArrayList<>();
+        int[] last = {-1, 0};
+        for (int j = 0; j < dy; j++)
+            for (int k = 0; k < dz; k++)
+                for (int i = 0; i < dx; i++) {
+                    String data = block(x + i, y + j, z + k).getBlockData().getAsString(true);
+                    int id = palette.computeIfAbsent(data, ignored -> palette.size());
+                    if (last[0] != id) {
+                        last = new int[]{id, 0};
+                        runs.add(last);
+                    }
+                    last[1]++;
+                }
+        return Map.of("palette", palette.keySet(), "runs", runs);
+    }
+}

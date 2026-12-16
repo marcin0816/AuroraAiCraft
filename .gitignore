@@ -1,0 +1,12 @@
+.idea/
+*.iml
+target/
+out/
+*.log
+opencode.json*
+.opencode/
+__pycache__/
+.env*
+server/
+plugins/
+world/
