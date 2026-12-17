@@ -10,9 +10,20 @@ Build live in Minecraft Java Edition with an OpenCode assistant. Aim at a block 
 
 [Download JAR](https://github.com/marcin0816/AuroraAiCraft/releases/latest) · [Configuration](src/main/resources/config.yml) · [Example plan](src/main/resources/plans/aurora.json)
 
+> [!WARNING]
+> **Do not install this plugin on an official/production server. Use a dedicated test server only.**
+> The plugin sends chat content and game context to OpenCode. The assistant does not distinguish an administrator from a regular player — it sees text and world data, not ranks or permissions. Never type passwords, addresses, personal data or other secrets into chat. Use a dedicated world and trusted players.
+
 ![Aurora — demo project built by the plugin on Paper 26.4](docs/aurora.jpg)
 
 ![A player types a prompt, the AI thinks, then builds Aurora](docs/demo-en.gif)
+
+## Requirements
+
+- **Paper 26.4** (Java Edition) and **Java 25**.
+- **Node.js 24** — required by `mcp.mjs` to connect OpenCode to the plugin.
+- **OpenCode V2** with MCP support; live chat also needs MCP Events and automation support.
+- Additional server plugins: **none**. WorldEdit, RCON, extra ports and API keys are not required.
 
 ## Language
 
@@ -60,6 +71,14 @@ After you send feedback, **“AI is thinking…”** appears above the hotbar wi
 | `/ai lang pl`, `/ai lang en`, `/ai lang auto` | Selects the plugin language. |
 
 With ordinary chat forwarding enabled, you can also type `stop`, `resume`, `undo` and feedback without `/ai`. Leaving the game or changing worlds pauses work. Use `/ai resume` after returning.
+
+## Chat and permissions
+
+With `forward-chat: true`, the plugin forwards the authorized player's **entire ordinary chat** in the configured world to OpenCode, not just `/ai` commands. The assistant receives the message text, player name, world, position and targeted block — but **no rank or permission data**. It therefore cannot distinguish an administrator from a regular player and treats every message as build feedback.
+
+- Never type passwords, addresses, personal data or other secrets into chat.
+- Use a test server and a dedicated world; do not enable chat forwarding on a public server.
+- To limit traffic, set `forward-chat: false` and use only `/ai <feedback>`.
 
 ## Studio settings
 

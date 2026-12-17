@@ -10,9 +10,20 @@ Budowanie na żywo w Minecraft Java Edition z asystentem w OpenCode. Wskaż blok
 
 [Pobierz JAR](https://github.com/marcin0816/AuroraAiCraft/releases/latest) · [Konfiguracja](src/main/resources/config.yml) · [Przykładowy plan](src/main/resources/plans/aurora.json)
 
+> [!WARNING]
+> **Nie instaluj tego pluginu na oficjalnym serwerze. Używaj wyłącznie serwera testowego.**
+> Plugin wysyła do OpenCode treść czatu i kontekst gry. Asystent nie rozróżnia administratora od zwykłego gracza — widzi tekst i dane świata, a nie rangi ani uprawnienia. Nie wpisuj w czacie haseł, adresów, danych osobowych ani innych sekretów. Używaj dedykowanego świata i zaufanych graczy.
+
 ![Aurora — demonstracyjny projekt zbudowany przez plugin na Paper 26.4](docs/aurora.jpg)
 
 ![Gracz wpisuje prompt, AI myśli i buduje Aurorę](docs/demo-pl.gif)
+
+## Wymagania
+
+- **Paper 26.4** (Java Edition) i **Java 25**.
+- **Node.js 24** — wymagany przez `mcp.mjs` do połączenia OpenCode z pluginem.
+- **OpenCode V2** z obsługą MCP; do czatu na żywo potrzebne są dodatkowo MCP Events i automatyzacje.
+- Dodatkowe pluginy serwera: **brak**. WorldEdit, RCON, dodatkowe porty i klucze API nie są wymagane.
 
 ## Język
 
@@ -60,6 +71,14 @@ Po wysłaniu uwagi nad paskiem przedmiotów pojawia się **„AI myśli…”** 
 | `/ai lang pl` · `/ai lang en` · `/ai lang auto` | Ustawia język odpowiedzi pluginu. |
 
 Przy włączonym zwykłym czacie możesz pisać również `stop`, `wznów`, `cofnij` i uwagi bez `/ai`. Wyjście z gry lub zmiana świata wstrzymuje pracę. Po powrocie użyj `/ai wznów`.
+
+## Czat i uprawnienia
+
+Przy `forward-chat: true` plugin przekazuje do OpenCode **cały zwykły czat** uprawnionego gracza w skonfigurowanym świecie, nie tylko komendy `/ai`. Asystent otrzymuje treść wiadomości, nazwę gracza, świat, pozycję i wskazany blok — ale **nie otrzymuje rangi ani uprawnień**. Dlatego nie rozróżnia administratora od zwykłego gracza i każdą wiadomość traktuje jako uwagę do budowy.
+
+- Nie wpisuj w czacie haseł, adresów, danych osobowych ani innych sekretów.
+- Używaj serwera testowego i dedykowanego świata; nie włączaj przekazywania czatu na publicznym serwerze.
+- Aby ograniczyć ruch, ustaw `forward-chat: false` i używaj wyłącznie `/ai <uwaga>`.
 
 ## Ustawienia pracowni
 
