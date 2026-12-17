@@ -1,18 +1,36 @@
 <p align="center"><img src="docs/logo.webp" width="180" alt="AuroraAiCraft"></p>
 
-# AuroraAiCraft
+<h1 align="center">AuroraAiCraft</h1>
 
-Build live in Minecraft Java Edition with an OpenCode assistant. Aim at a block and type e.g. **“Change this border to dark prismarine”**. The plugin pauses the current stage and sends the message, player position and targeted block. Review the correction, undo it if needed, then resume the build.
+<p align="center">
+  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.2.1/AuroraAiCraft-1.2.1.jar">Download AuroraAiCraft 1.2.1</a></strong> &nbsp;|&nbsp;
+  <a href="#live-chat">How to use</a> &nbsp;|&nbsp;
+  <a href="CHANGELOG.md">What's new</a> &nbsp;|&nbsp;
+  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.1.0">Previous release (1.1.0)</a>
+</p>
+<p align="center">
+  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/marcin0816/AuroraAiCraft?label=release&amp;color=038aba"></a>
+  <a href="#requirements"><img alt="Paper 26.4" src="https://img.shields.io/badge/Paper-26.4-0b859f"></a>
+  <a href="#requirements"><img alt="Bytecode: Java 25" src="https://img.shields.io/badge/Bytecode-Java_25-7065c2"></a>
+  <a href="#requirements"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-3c873a"></a>
+  <a href="#requirements"><img alt="OpenCode V2" src="https://img.shields.io/badge/OpenCode-V2-6b57ff"></a>
+  <a href="#license"><img alt="PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/License-PolyForm_NC-468b50"></a>
+</p>
+<p align="center">
+  <strong>English</strong> &nbsp;|&nbsp; <a href="README.PL.md">Polski</a>
+</p>
+<p align="center">
+  <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp; <a href="#installation">Installation</a> &nbsp;·&nbsp; <a href="#language">Languages</a> &nbsp;·&nbsp; <a href="#commands">Commands</a> &nbsp;·&nbsp; <a href="#studio-settings">Configuration</a> &nbsp;·&nbsp; <a href="#building-from-source">Build</a> &nbsp;·&nbsp; <a href="https://github.com/marcin0816/AuroraAiCraft/issues/new">Report a bug</a>
+</p>
 
-**Paper 26.4 · Java 25 · Node.js 24 · OpenCode V2**
-
-[Polski](README.PL.md) · [English](README.md)
-
-[Download JAR](https://github.com/marcin0816/AuroraAiCraft/releases/latest) · [Configuration](src/main/resources/config.yml) · [Example plan](src/main/resources/plans/aurora.json)
-
-> [!WARNING]
+> [!CAUTION]
 > **Do not install this plugin on an official/production server. Use a dedicated test server only.**
-> The plugin sends chat content and game context to OpenCode. The assistant does not distinguish an administrator from a regular player — it sees text and world data, not ranks or permissions. Never type passwords, addresses, personal data or other secrets into chat. Use a dedicated world and trusted players.
+>
+> With [chat forwarding](#chat-and-permissions) enabled, the plugin captures all ordinary chat from the configured player in the selected world. The AI receives no ranks or permissions, so it cannot distinguish an administrator from a regular player. Keep passwords and personal data out of chat.
+
+## Screenshots
+
+**AuroraAiCraft** lets you build in Minecraft Java Edition with an OpenCode assistant. Aim at a block and type **`/ai Change this border to dark prismarine`**. The plugin pauses the current stage and sends the message, your position and the targeted block to the assistant. Review the change, undo it if needed, then resume the build.
 
 ![Aurora — demo project built by the plugin on Paper 26.4](docs/aurora.jpg)
 
@@ -31,7 +49,7 @@ The plugin automatically selects Polish or English from the Minecraft client lan
 
 ## Installation
 
-1. Put `AuroraAiCraft-1.2.1.jar` directly into the Paper server's `plugins/` directory. Start the server once. The plugin extracts `config.yml`, `mcp.mjs` and `plans/aurora.json` into `plugins/AuroraAiCraft/`. With an empty UUID the bridge stays disabled.
+1. Put `AuroraAiCraft-1.2.1.jar` directly into the Paper server's `plugins/` directory. Start the server once. The plugin extracts [`config.yml`](src/main/resources/config.yml), `mcp.mjs` and the [Aurora example plan](src/main/resources/plans/aurora.json) into `plugins/AuroraAiCraft/`. With an empty UUID the bridge stays disabled.
 2. In `plugins/AuroraAiCraft/config.yml`, enter the authorized player's UUID, the loaded world name and the surface **block** Y level. Choose an empty area in a dedicated building world. Restart Paper.
 3. On the same computer, from the server directory, run:
 
@@ -58,6 +76,8 @@ In an OpenCode session with MCP Events and automation support, send:
 
 After you send feedback, **“AI is thinking…”** appears above the hotbar with an elapsed-seconds counter. Build progress replaces it during construction. After each `place` or `plan`, the indicator returns with a fresh timer until the assistant sends its final reply. A green **“✓ Done”** marks completion. Construction time does not count towards the five-minute reply timeout.
 
+## Commands
+
 | Command | Effect |
 | --- | --- |
 | `/ai <feedback>` | Sends text and coordinates, pauses the current build. |
@@ -74,11 +94,13 @@ With ordinary chat forwarding enabled, you can also type `stop`, `resume`, `undo
 
 ## Chat and permissions
 
-With `forward-chat: true`, the plugin forwards the authorized player's **entire ordinary chat** in the configured world to OpenCode, not just `/ai` commands. The assistant receives the message text, player name, world, position and targeted block — but **no rank or permission data**. It therefore cannot distinguish an administrator from a regular player and treats every message as build feedback.
+With `forward-chat: true` or `/ai on`, the plugin intercepts **all ordinary chat** from the player identified by `owner-uuid` in the configured world. It handles commands such as `stop` locally and sends other messages to OpenCode as build feedback. It does not forward other players' chat.
+
+The assistant receives the message text, player name, world, position and targeted block. It receives **no rank or permission data**, so it cannot distinguish an administrator from a regular player.
 
 - Never type passwords, addresses, personal data or other secrets into chat.
 - Use a test server and a dedicated world; do not enable chat forwarding on a public server.
-- To limit traffic, set `forward-chat: false` and use only `/ai <feedback>`.
+- Use `/ai off` to stop forwarding ordinary chat. With the default `forward-chat: false`, use `/ai <feedback>` to send a message.
 
 ## Studio settings
 
@@ -155,3 +177,7 @@ node --test test/mcp.test.mjs
 ```
 
 Output: `target/AuroraAiCraft-1.2.1.jar`. The plugin performs world operations on the Paper main thread. The bridge uses a local stdio MCP `2026-07-28` and JSON files in the plugin directory. It needs no RCON, extra port or API key in the Paper configuration.
+
+## License
+
+AuroraAiCraft, including the 1.2.1 JAR, is available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can download it for free, use it, modify it and share it for noncommercial purposes. Selling the plugin or charging for access to it requires separate permission from the rights holder. When sharing a copy, include the [license terms](https://polyformproject.org/licenses/noncommercial/1.0.0) or their URL and any required notices.

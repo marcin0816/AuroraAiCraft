@@ -1,22 +1,40 @@
 <p align="center"><img src="docs/logo.webp" width="180" alt="AuroraAiCraft"></p>
 
-# AuroraAiCraft
+<h1 align="center">AuroraAiCraft</h1>
 
-Budowanie na żywo w Minecraft Java Edition z asystentem w OpenCode. Wskaż blok celownikiem i napisz np. **„Zmień to obramowanie na ciemny pryzmaryn”**. Plugin zatrzyma bieżący etap i przekaże wiadomość, pozycję gracza oraz wskazany blok. Poprawkę możesz obejrzeć, cofnąć i dopiero wtedy wznowić budowę.
+<p align="center">
+  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.2.1/AuroraAiCraft-1.2.1.jar">Pobierz AuroraAiCraft 1.2.1</a></strong> &nbsp;|&nbsp;
+  <a href="#czat-na-żywo">Jak zacząć</a> &nbsp;|&nbsp;
+  <a href="CHANGELOG.md">Co nowego</a> &nbsp;|&nbsp;
+  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.1.0">Poprzednia wersja (1.1.0)</a>
+</p>
+<p align="center">
+  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/latest"><img alt="Najnowsze wydanie" src="https://img.shields.io/github/v/release/marcin0816/AuroraAiCraft?label=wersja&amp;color=038aba"></a>
+  <a href="#wymagania"><img alt="Paper 26.4" src="https://img.shields.io/badge/Paper-26.4-0b859f"></a>
+  <a href="#wymagania"><img alt="Kod bajtowy: Java 25" src="https://img.shields.io/badge/Bytecode-Java_25-7065c2"></a>
+  <a href="#wymagania"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-3c873a"></a>
+  <a href="#wymagania"><img alt="OpenCode V2" src="https://img.shields.io/badge/OpenCode-V2-6b57ff"></a>
+  <a href="#licencja"><img alt="PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/Licencja-PolyForm_NC-468b50"></a>
+</p>
+<p align="center">
+  <a href="README.md">English</a> &nbsp;|&nbsp; <strong>Polski</strong>
+</p>
+<p align="center">
+  <a href="#zrzuty-ekranu">Zrzuty ekranu</a> &nbsp;·&nbsp; <a href="#instalacja">Instalacja</a> &nbsp;·&nbsp; <a href="#język">Języki</a> &nbsp;·&nbsp; <a href="#komendy">Komendy</a> &nbsp;·&nbsp; <a href="#ustawienia-pracowni">Konfiguracja</a> &nbsp;·&nbsp; <a href="#budowanie-ze-źródeł">Kompilacja</a> &nbsp;·&nbsp; <a href="https://github.com/marcin0816/AuroraAiCraft/issues/new">Zgłoś błąd</a>
+</p>
 
-**Paper 26.4 · Java 25 · Node.js 24 · OpenCode V2**
-
-[Polski](README.PL.md) · [English](README.md)
-
-[Pobierz JAR](https://github.com/marcin0816/AuroraAiCraft/releases/latest) · [Konfiguracja](src/main/resources/config.yml) · [Przykładowy plan](src/main/resources/plans/aurora.json)
-
-> [!WARNING]
+> [!CAUTION]
 > **Nie instaluj tego pluginu na oficjalnym serwerze. Używaj wyłącznie serwera testowego.**
-> Plugin wysyła do OpenCode treść czatu i kontekst gry. Asystent nie rozróżnia administratora od zwykłego gracza — widzi tekst i dane świata, a nie rangi ani uprawnienia. Nie wpisuj w czacie haseł, adresów, danych osobowych ani innych sekretów. Używaj dedykowanego świata i zaufanych graczy.
+>
+> Po włączeniu [przekazywania czatu](#czat-i-uprawnienia) plugin przechwytuje cały zwykły czat wskazanego gracza w wybranym świecie. AI nie otrzymuje rang ani uprawnień, więc nie odróżnia administratora od zwykłego gracza. Nie wpisuj na czacie haseł ani danych osobowych.
+
+## Zrzuty ekranu
+
+**AuroraAiCraft** pozwala budować w Minecraft Java Edition z asystentem w OpenCode. Wskaż blok celownikiem i napisz **`/ai Zmień to obramowanie na ciemny pryzmaryn`**. Plugin zatrzyma bieżący etap i przekaże asystentowi wiadomość, Twoją pozycję oraz wskazany blok. Możesz obejrzeć poprawkę, cofnąć ją i dopiero wtedy wznowić budowę.
 
 ![Aurora — demonstracyjny projekt zbudowany przez plugin na Paper 26.4](docs/aurora.jpg)
 
-![Gracz wpisuje prompt, AI myśli i buduje Aurorę](docs/demo-pl.gif)
+![Gracz opisuje budowlę na czacie, a AI buduje Aurorę](docs/demo-pl.gif)
 
 ## Wymagania
 
@@ -31,7 +49,7 @@ Plugin automatycznie wybiera polski lub angielski na podstawie języka klienta M
 
 ## Instalacja
 
-1. Włóż `AuroraAiCraft-1.2.1.jar` bezpośrednio do `plugins/` na serwerze Paper. Uruchom serwer raz. Plugin wypakuje `config.yml`, `mcp.mjs` i `plans/aurora.json` do `plugins/AuroraAiCraft/`. Przy pustym UUID połączenie pozostanie wyłączone.
+1. Włóż `AuroraAiCraft-1.2.1.jar` bezpośrednio do `plugins/` na serwerze Paper. Uruchom serwer raz. Plugin wypakuje [`config.yml`](src/main/resources/config.yml), `mcp.mjs` i [przykładowy plan Aurora](src/main/resources/plans/aurora.json) do `plugins/AuroraAiCraft/`. Przy pustym UUID połączenie pozostanie wyłączone.
 2. W `plugins/AuroraAiCraft/config.yml` wpisz UUID uprawnionego gracza, nazwę załadowanego świata i wysokość **bloku** powierzchni. Wybierz pusty obszar w świecie przeznaczonym do budowania. Uruchom Paper ponownie.
 3. Na tym samym komputerze, w katalogu serwera, wykonaj:
 
@@ -58,6 +76,8 @@ W sesji OpenCode z obsługą MCP Events i automatyzacji wyślij:
 
 Po wysłaniu uwagi nad paskiem przedmiotów pojawia się **„AI myśli…”** z licznikiem sekund. Podczas budowania widać procent postępu. Po każdym `place` lub `plan` wskaźnik myślenia wraca z nowym licznikiem, aż asystent wyśle końcową odpowiedź. Po zakończeniu pracy pojawia się zielone **„✓ Gotowe”**. Czas budowania nie wlicza się do pięciominutowego limitu oczekiwania na odpowiedź.
 
+## Komendy
+
 | Komenda | Działanie |
 | --- | --- |
 | `/ai <uwaga>` | Przekazuje tekst oraz współrzędne, wstrzymuje pracę. |
@@ -74,11 +94,13 @@ Przy włączonym zwykłym czacie możesz pisać również `stop`, `wznów`, `cof
 
 ## Czat i uprawnienia
 
-Przy `forward-chat: true` plugin przekazuje do OpenCode **cały zwykły czat** uprawnionego gracza w skonfigurowanym świecie, nie tylko komendy `/ai`. Asystent otrzymuje treść wiadomości, nazwę gracza, świat, pozycję i wskazany blok — ale **nie otrzymuje rangi ani uprawnień**. Dlatego nie rozróżnia administratora od zwykłego gracza i każdą wiadomość traktuje jako uwagę do budowy.
+Przy `forward-chat: true` lub po wpisaniu `/ai on` plugin przechwytuje **cały zwykły czat** gracza wskazanego przez `owner-uuid` w wybranym świecie. Polecenia takie jak `stop` obsługuje lokalnie, a pozostałe wiadomości wysyła do OpenCode jako uwagi do budowy. Nie przekazuje czatu innych graczy.
+
+Asystent otrzymuje treść wiadomości, nazwę gracza, świat, pozycję i wskazany blok. **Nie otrzymuje rangi ani uprawnień**, więc nie rozróżnia administratora od zwykłego gracza.
 
 - Nie wpisuj w czacie haseł, adresów, danych osobowych ani innych sekretów.
 - Używaj serwera testowego i dedykowanego świata; nie włączaj przekazywania czatu na publicznym serwerze.
-- Aby ograniczyć ruch, ustaw `forward-chat: false` i używaj wyłącznie `/ai <uwaga>`.
+- Wpisz `/ai off`, aby wyłączyć przekazywanie zwykłego czatu. Przy domyślnym `forward-chat: false` wysyłaj uwagi przez `/ai <uwaga>`.
 
 ## Ustawienia pracowni
 
@@ -155,3 +177,7 @@ node --test test/mcp.test.mjs
 ```
 
 Wynik: `target/AuroraAiCraft-1.2.1.jar`. Plugin wykonuje operacje świata na głównym wątku Paper. Most korzysta z lokalnego stdio MCP `2026-07-28` oraz plików JSON w katalogu pluginu. Nie wymaga RCON, dodatkowego portu ani klucza API w konfiguracji Paper.
+
+## Licencja
+
+AuroraAiCraft, w tym plik JAR w wersji 1.2.1, jest dostępny na licencji [PolyForm Noncommercial 1.0.0](LICENSE). Możesz bezpłatnie pobierać plugin, używać go, modyfikować i udostępniać do celów niekomercyjnych. Sprzedaż pluginu lub pobieranie opłat za dostęp do niego wymaga odrębnej zgody właściciela praw. Przekazując kopię, dołącz [treść licencji](https://polyformproject.org/licenses/noncommercial/1.0.0) lub jej adres oraz wymagane informacje o prawach.
