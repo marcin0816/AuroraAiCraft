@@ -22,14 +22,20 @@ final class Studio {
     private final int cx, floor, cz, speed;
     private final Consumer<String> announce;
     private final Messages messages;
+    private final Holograms holograms;
+    private final WorldSettings.Origin origin;
     private final Deque<Run> jobs = new ArrayDeque<>();
     private final Deque<Deque<Change>> history = new ArrayDeque<>();
     private Deque<Change> undo;
     private boolean paused;
     private int conflicts;
 
-    private record Change(Block block, BlockData before, BlockData after, BlockSpec tile) {
-        boolean restore() {
+    interface Change {
+        boolean restore();
+    }
+
+    private record BlockChange(Block block, BlockData before, BlockData after, BlockSpec tile) implements Change {
+        public boolean restore() {
             if (tile == null ? !block.getBlockData().equals(after) : !tile.prepareRemoval(block)) return false;
             block.setBlockData(before, BlockSpec.physics(after) || BlockSpec.physics(before));
             return true;
@@ -40,12 +46,13 @@ final class Studio {
         final Plan plan;
         final Map<Plan.Placement, BlockSpec> palette = new HashMap<>();
         final Deque<Change> previous;
-        int section, box, index, done, skipped;
+        int section, box, index, done, skipped, hologram;
         Deque<Change> journal;
 
         Run(Plan plan, Deque<Change> previous) {
             this.plan = plan;
             this.previous = previous;
+            holograms.validate(plan.holograms());
             int tiles = 0;
             for (var stage : plan.sections())
                 for (var box : stage.boxes()) {
@@ -58,10 +65,9 @@ final class Studio {
         }
 
         void record(Change change) {
+            if (change == null) return;
             if (journal == null || journal != history.peek()) {
-                journal = new ArrayDeque<>();
-                history.push(journal);
-                while (history.size() > 6) history.removeLast();
+                journal = newJournal();
             }
             journal.push(change);
         }
@@ -86,7 +92,7 @@ final class Studio {
                         throw e;
                     }
                 }
-                record(new Change(target, old, next, !repair && spec.tile() ? spec : null));
+                record(new BlockChange(target, old, next, !repair && spec.tile() ? spec : null));
             } else if (!Connections.supported(next)) {
                 if (!placement.items().isEmpty() || placement.mob() != null) skipped++;
                 return;
@@ -99,23 +105,77 @@ final class Studio {
                 BlockData after = Connections.towards(before, face.getOppositeFace(), next);
                 if (!before.equals(after)) {
                     neighbor.setBlockData(after, false);
-                    record(new Change(neighbor, before, after, null));
+                    record(new BlockChange(neighbor, before, after, null));
                 }
             }
         }
+
+        void next() {
+            if (section == plan.sections().size()) {
+                record(holograms.apply(plan.holograms().get(hologram)));
+                hologram++;
+            } else {
+                var stage = plan.sections().get(section);
+                if (box == 0 && index == 0)
+                    announce.accept((section + 1) + "/" + plan.sections().size() + " • " + stage.title(messages));
+                Plan.Box b = stage.boxes().get(box);
+                Block target = block(b.x() + index % b.dx(), b.y() + index / (b.dx() * b.dz()),
+                        b.z() + index / b.dx() % b.dz());
+                place(target, b.placement());
+                if (++index == b.volume()) {
+                    index = 0;
+                    if (++box == stage.boxes().size()) {
+                        box = 0;
+                        section++;
+                    }
+                }
+            }
+            done++;
+        }
     }
 
-    Studio(World world, int cx, int floor, int cz, int speed, Messages messages, Consumer<String> announce) {
+    Studio(World world, WorldSettings.Origin origin, int speed, Messages messages, Consumer<String> announce,
+           Holograms holograms) {
+        int cx = origin.x(), floor = origin.y(), cz = origin.z();
         require(floor >= world.getMinHeight() + 8 && floor < world.getMaxHeight() - 128, "config.floor");
         require(cx >= -29_999_800 && cx <= 29_999_800 && cz >= -29_999_800 && cz <= 29_999_800,
                 "config.center");
         this.messages = messages;
+        this.holograms = holograms;
+        this.origin = origin;
         this.world = world;
         this.cx = cx;
         this.floor = floor;
         this.cz = cz;
         this.speed = Math.clamp(speed, 1, 150);
         this.announce = announce;
+    }
+
+    WorldSettings.Origin origin() {
+        return origin;
+    }
+
+    private Deque<Change> newJournal() {
+        Deque<Change> journal = new ArrayDeque<>();
+        history.push(journal);
+        while (history.size() > 6) history.removeLast();
+        return journal;
+    }
+
+    List<Hologram> labels() {
+        return holograms.list();
+    }
+
+    Preview preview(Player player, BuildTarget target, Plan plan, boolean suggest) {
+        require(!busy(), "chat.busy");
+        Run checked = new Run(plan, null);
+        return new Preview(player, target, plan, checked.palette, labels(), suggest, messages);
+    }
+
+    void edit(Hologram.Edit edit) {
+        require(!busy(), "chat.busy");
+        Change change = holograms.apply(edit);
+        if (change != null) newJournal().push(change);
     }
 
     Location lookout() {
@@ -215,29 +275,16 @@ final class Studio {
                 continue;
             }
             Run run = jobs.getFirst();
-            var stage = run.plan.sections().get(run.section);
-            if (run.box == 0 && run.index == 0)
-                announce.accept((run.section + 1) + "/" + run.plan.sections().size() + " • " + stage.title(messages));
-            Plan.Box b = stage.boxes().get(run.box);
-            int n = run.index;
-            Block target = block(b.x() + n % b.dx(), b.y() + n / (b.dx() * b.dz()), b.z() + n / b.dx() % b.dz());
-            run.place(target, b.placement());
-            run.done++;
-            if (++run.index == b.volume()) {
-                run.index = 0;
-                if (++run.box == stage.boxes().size()) {
-                    run.box = 0;
-                    if (++run.section == run.plan.sections().size()) {
-                        jobs.pop();
-                        paused = !jobs.isEmpty();
-                        String hint = paused ? " " + messages.text("build.continue")
-                                : awaitingReply ? "" : " " + messages.text("build.feedback");
-                        announce.accept(messages.text(awaitingReply ? "build.stageDone" : "build.done", run.plan.label())
-                                + (run.skipped > 0 ? " " + messages.text("build.preserved", run.skipped) : "")
-                                + hint);
-                        return;
-                    }
-                }
+            run.next();
+            if (run.done == run.plan.size()) {
+                jobs.pop();
+                paused = !jobs.isEmpty();
+                String hint = paused ? " " + messages.text("build.continue")
+                        : awaitingReply ? "" : " " + messages.text("build.feedback");
+                announce.accept(messages.text(awaitingReply ? "build.stageDone" : "build.done", run.plan.label())
+                        + (run.skipped > 0 ? " " + messages.text("build.preserved", run.skipped) : "")
+                        + hint);
+                return;
             }
         }
     }
@@ -247,14 +294,17 @@ final class Studio {
         String prefix = paused ? messages.text("status.paused") + " • " : "";
         if (undo != null) return prefix + messages.text("status.undo", undo.size());
         Run run = jobs.getFirst();
-        return prefix + run.plan.sections().get(run.section).title(messages) + " • " + (run.done * 100 / run.plan.size()) + "%";
+        String title = run.section == run.plan.sections().size() ? messages.text("holo.stage")
+                : run.plan.sections().get(run.section).title(messages);
+        return prefix + title + " • " + (run.done * 100 / run.plan.size()) + "%";
     }
 
     Map<String, Object> context(Player p) {
         Map<String, Object> state = new LinkedHashMap<>();
         state.put("world", world.getName());
         state.put("language", messages.language());
-        state.put("origin", List.of(cx, floor, cz));
+        state.put("worldUuid", world.getUID().toString());
+        state.put("origin", origin.coordinates());
         state.put("online", p != null);
         state.put("busy", busy());
         state.put("progress", progress());

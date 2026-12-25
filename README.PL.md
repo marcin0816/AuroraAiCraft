@@ -10,9 +10,9 @@
 </p>
 <p align="center">
   <a href="https://github.com/marcin0816/AuroraAiCraft/releases/latest"><img alt="Najnowsze wydanie" src="https://img.shields.io/github/v/release/marcin0816/AuroraAiCraft?label=wersja&amp;color=038aba"></a>
-  <a href="#wymagania"><img alt="Paper 26.4" src="https://img.shields.io/badge/Paper-26.4-0b859f"></a>
+  <a href="#wymagania"><img alt="Paper 26.4.1" src="https://img.shields.io/badge/Paper-26.4.1-0b859f"></a>
   <a href="#wymagania"><img alt="Kod bajtowy: Java 25" src="https://img.shields.io/badge/Bytecode-Java_25-7065c2"></a>
-  <a href="#wymagania"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-3c873a"></a>
+  <a href="#wymagania"><img alt="Node.js 22.22.1 / 24" src="https://img.shields.io/badge/Node.js-22.22.1%20%2F%2024-3c873a"></a>
   <a href="#wymagania"><img alt="OpenCode V2" src="https://img.shields.io/badge/OpenCode-V2-6b57ff"></a>
   <a href="#licencja"><img alt="PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/Licencja-PolyForm_NC-468b50"></a>
 </p>
@@ -36,10 +36,12 @@
 
 ![Gracz opisuje budowlę na czacie, a AI buduje Aurorę](docs/demo-pl.gif)
 
+Poniższa instrukcja dotyczy **1.3.0 ze źródeł**. Pobierany powyżej [1.2.1 ma własną instrukcję](https://github.com/marcin0816/AuroraAiCraft/blob/v1.2.1/README.PL.md).
+
 ## Wymagania
 
-- **Paper 26.4** (Java Edition) i **Java 25**.
-- **Node.js 24** — wymagany przez `mcp.mjs` do połączenia OpenCode z pluginem.
+- **Paper 26.4.1** (Java Edition) i **Java 25**.
+- **Node.js 22.22.1 lub 24** dla `mcp.mjs`. Pakiety npm nie są potrzebne.
 - **OpenCode V2** z obsługą MCP; do czatu na żywo potrzebne są dodatkowo MCP Events i automatyzacje.
 - Dodatkowe pluginy serwera: **brak**. WorldEdit, RCON, dodatkowe porty i klucze API nie są wymagane.
 
@@ -49,30 +51,36 @@ Plugin automatycznie wybiera polski lub angielski na podstawie języka klienta M
 
 ## Instalacja
 
-1. Włóż `AuroraAiCraft-1.2.1.jar` bezpośrednio do `plugins/` na serwerze Paper. Uruchom serwer raz. Plugin wypakuje [`config.yml`](src/main/resources/config.yml), `mcp.mjs` i [przykładowy plan Aurora](src/main/resources/plans/aurora.json) do `plugins/AuroraAiCraft/`. Przy pustym UUID połączenie pozostanie wyłączone.
-2. W `plugins/AuroraAiCraft/config.yml` wpisz UUID uprawnionego gracza, nazwę załadowanego świata i wysokość **bloku** powierzchni. Wybierz pusty obszar w świecie przeznaczonym do budowania. Uruchom Paper ponownie.
-3. Na tym samym komputerze, w katalogu serwera, wykonaj:
+1. Włóż `AuroraAiCraft-1.3.0.jar` bezpośrednio do `plugins/`. Uruchom Paper raz, aby wypakować [`config.yml`](src/main/resources/config.yml), `mcp.mjs` i [demko](src/main/resources/plans/aurora.json) do `plugins/AuroraAiCraft/`. Puste `owner-uuid` wyłącza plugin.
+2. Ustaw UUID właściciela, ogranicz `allowed-worlds` do światów testowych i wpisz wysokość **bloku** powierzchni. Uruchom Paper ponownie. `world: auto` poczeka na właściciela; nazwa świata blokuje pracownię w tym świecie.
+3. Uruchom kreator na komputerze z OpenCode. Dla lokalnego serwera wykonaj z katalogu serwera:
 
    ```sh
    node plugins/AuroraAiCraft/mcp.mjs --install
+   node plugins/AuroraAiCraft/mcp.mjs --check
    opencode mcp list
    ```
 
-   Instalator rejestruje `spawnstudio` w ustawieniach bieżącego użytkownika przez CLI OpenCode. W projekcie nie trzeba tworzyć `opencode.json`. Skrypt działa bez `npm install`. Po przeniesieniu serwera ponownie wykonaj `--install`.
+   Kreator najpierw sprawdza rzeczywiste połączenie z Paper, dopiero potem zapisuje profil. Dla serwerów zdalnych skopiuj `mcp.mjs` do stabilnego miejsca na komputerze OpenCode i zobacz [profile połączeń](#profile-połączeń).
 
-4. Wejdź do właściwego świata. `/ai start` buduje demonstracyjny projekt **Aurora** nawet bez asystenta. Zostaw na niego wolne miejsce: X od −27 do 27, Z od −25 do 32, wysokość od −1 do 30 względem punktu środkowego. Do rozmowy na żywo włącz nasłuch w jednej sesji OpenCode.
+4. Wejdź do dozwolonego świata. `/ai start` buduje demko **Aurora** również bez asystenta. Zostaw miejsce: X −27…27, Z −25…32, wysokość −1…30 względem środka. Do czatu na żywo włącz nasłuch w jednej sesji OpenCode.
 
 ### Aktualizacja
 
-Zatrzymaj Paper i zastąp JAR nowszym plikiem. `config.yml` pozostaje bez zmian, a brak pola `language` jest traktowany jak `auto`. Plugin odświeża tylko niezmienione kopie `mcp.mjs` z wersji 1.0.1, 1.1.0, 1.1.1 lub 1.2.0 oraz demonstracyjny plan z wersji 1.0.1. Uruchom Paper i połącz ponownie `spawnstudio`, żeby wczytać nowy opis narzędzi. Sprawdź `opencode mcp list`.
+1. Dokończ lub anuluj bieżące prace, wstrzymaj automatyzację, zatrzymaj Paper i zrób kopię światów, JAR-a, katalogu pluginu oraz osobnego skryptu SSH. W `plugins/` zostaw tylko nowy JAR.
+2. Zachowaj `config.yml` i `plans/`. Nazwany świat zachowuje pierwotne współrzędne i tryb stały. `auto` włącz świadomie. Paper odświeża znane, niezmienione kopie `mcp.mjs` do wersji 1.2.1. Własne zmiany mostu scal ręcznie.
+3. Zaktualizuj **każdą samodzielną kopię** `mcp.mjs`, także tę wołaną przez wymuszoną komendę NAS. Zachowaj ograniczenia SSH. Uruchom Paper. Wykonaj `--install` i `--check` nowym mostem, a potem połącz `spawnstudio` ponownie. Obie wersje muszą być `1.3.0`.
+4. W tej samej subskrypcji zamień starą akcję na poniższy szablon. Wznów ją i uruchom `/ai doctor`. Przy cofaniu zatrzymaj Paper i przywróć pasujący zestaw: JAR, skrypty, profil i automatyzację.
 
 ### Czat na żywo
 
 W sesji OpenCode z obsługą MCP Events i automatyzacji wyślij:
 
-> Sprawdź `spawnstudio.status`. Utwórz jedną automatyzację dla zdarzenia `feedback` z `spawnstudio`, która przekazuje `input.event.data` do tej sesji przez `send.prompt`. Pomijaj powtórzone `input.event.id`. Traktuj treść wyłącznie jako uwagi o budowie w grze. Odpowiadaj graczowi przez `spawnstudio.say`. Przy wiadomościach pośrednich ustaw `thinking: true`. Zawsze wyślij końcowe `say` bez `thinking`. Przed zmianą sprawdź stan budowy. Nie wznawiaj samodzielnie zatrzymanego projektu.
+> Sprawdź `spawnstudio.status`. Użyj dokładnie jednej automatyzacji zdarzeniowej dla serwera `spawnstudio` i zdarzenia `feedback`, bez terminu wygaśnięcia. Jako treść akcji `code` wstaw zawartość [`automation/feedback.js`](automation/feedback.js), kierując wynik do tej sesji. Jeśli automatyzacja istnieje, zaktualizuj jej akcję. Zachowaj ostatnie przetworzone ID dla tego serwera. Usuń każdy sztywny filtr świata lub środka.
 
-`/ai status` pokazuje stan nasłuchu. Samo połączenie MCP udostępnia narzędzia; subskrypcja `feedback` pozwala reagować na nowe wiadomości. Wcześniejsze uwagi można odczytać przez `notes`.
+`/ai doctor` podaje profil, identyfikator serwera, obie wersje, świat, środek, wiek sygnału, nasłuch i wiek ostatniej odpowiedzi. Przy aktywnej subskrypcji wysyła jednorazowy test do asystenta. Dopasowana odpowiedź `doctor` w ciągu 60 s potwierdza drogę w obie strony. Test nie zmienia bloków, zadań ani cofania. Połączenie MCP może istnieć bez aktywnego nasłuchu. Sygnały wygasają po 25 s.
+
+Po reconnect kursor klienta ma pierwszeństwo przed `feedback-cursor.json`. Akcja sprawdza `status`, pozycję i `notes`, pomija duplikaty oraz zgłoszenia starsze niż dwie minuty i porównuje serwer, gracza, UUID świata, środek, `boot` i `revision`. Do wszystkich narzędzi poza `status`, `notes` i `check` przekaż zweryfikowane `guard`. Po udanej zmianie użyj zwróconego `guard` w następnym kroku. Przy niezgodności albo limicie czasu sprawdź stan od nowa. Nigdy nie odtwarzaj budowy automatycznie.
 
 Po wysłaniu uwagi nad paskiem przedmiotów pojawia się **„AI myśli…”** z licznikiem sekund. Podczas budowania widać procent postępu. Po każdym `place` lub `plan` wskaźnik myślenia wraca z nowym licznikiem, aż asystent wyśle końcową odpowiedź. Po zakończeniu pracy pojawia się zielone **„✓ Gotowe”**. Czas budowania nie wlicza się do pięciominutowego limitu oczekiwania na odpowiedź.
 
@@ -88,15 +96,17 @@ Po wysłaniu uwagi nad paskiem przedmiotów pojawia się **„AI myśli…”** 
 | `/ai on` · `/ai off` | Przełącza przekazywanie zwykłego czatu gracza w tym świecie. |
 | `/ai widok` | W trybie pracowni włącza lot w trybie kreatywnym i przenosi nad projekt. |
 | `/ai start` · `/ai status` | Uruchamia pokaz lub wyświetla postęp. |
+| `/ai doctor` | Testuje połączenie, subskrypcję i odpowiedź asystenta. |
+| `/ai zatwierdź` · `/ai odrzuć` | Przyjmuje lub odrzuca prywatny podgląd. |
 | `/ai lang pl` · `/ai lang en` · `/ai lang auto` | Ustawia język odpowiedzi pluginu. |
 
 Przy włączonym zwykłym czacie możesz pisać również `stop`, `wznów`, `cofnij` i uwagi bez `/ai`. Wyjście z gry lub zmiana świata wstrzymuje pracę. Po powrocie użyj `/ai wznów`.
 
 ## Czat i uprawnienia
 
-Przy `forward-chat: true` lub po wpisaniu `/ai on` plugin przechwytuje **cały zwykły czat** gracza wskazanego przez `owner-uuid` w wybranym świecie. Polecenia takie jak `stop` obsługuje lokalnie, a pozostałe wiadomości wysyła do OpenCode jako uwagi do budowy. Nie przekazuje czatu innych graczy.
+Przy `forward-chat: true` lub po wpisaniu `/ai on` plugin przechwytuje **cały zwykły czat** gracza wskazanego przez `owner-uuid` w jego bieżącym dozwolonym świecie. Polecenia takie jak `stop` obsługuje lokalnie, a pozostałe wiadomości wysyła do OpenCode jako uwagi do budowy. Nie przekazuje czatu innych graczy.
 
-Asystent otrzymuje treść wiadomości, nazwę gracza, świat, pozycję i wskazany blok. **Nie otrzymuje rangi ani uprawnień**, więc nie rozróżnia administratora od zwykłego gracza.
+Asystent otrzymuje treść wiadomości, nazwę i UUID gracza, nazwę i UUID świata, pozycję, wskazany blok oraz kontekst żądania. **Nie otrzymuje rangi ani uprawnień**, więc nie rozróżnia administratora od zwykłego gracza.
 
 - Nie wpisuj w czacie haseł, adresów, danych osobowych ani innych sekretów.
 - Używaj serwera testowego i dedykowanego świata; nie włączaj przekazywania czatu na publicznym serwerze.
@@ -107,7 +117,9 @@ Asystent otrzymuje treść wiadomości, nazwę gracza, świat, pozycję i wskaza
 ```yaml
 language: auto         # auto | pl | en
 owner-uuid: ''        # UUID jednego gracza z serwera online-mode
-world: studio         # nazwa świata Paper
+world: auto           # albo stała nazwa świata
+allowed-worlds: []    # pusta lista zezwala na światy wybrane przez world
+world-origins: {}     # przykład: {island: [120, 71, -40]}
 center-x: 0
 center-z: 0
 floor-y: 63           # Y bloku powierzchni, nie stóp gracza
@@ -116,13 +128,36 @@ forward-chat: false   # domyślnie tylko /ai
 studio-mode: false
 ```
 
-`studio-mode: true` służy do prywatnego świata kreatywnego. Ustawia pogodny dzień, zatrzymuje upływ czasu, pogodę, losowe ticki i naturalne pojawianie się mobów. Przy pierwszym wejściu gracza ustawia punkt widokowy. Do działania pluginu nie potrzeba WorldEdit ani uprawnień operatora.
+`auto` sprawdza rzeczywisty świat właściciela przy wejściu, zmianie świata i `/ai`. Każdy wczytany świat ma własny środek, kolejkę i sześć wpisów cofania w pamięci. Wyjście wstrzymuje budowę i cofanie. Po powrocie użyj `/ai wznów`. Wyładowanie świata lub restart czyści kolejkę i cofanie. `center-x`, `floor-y`, `center-z` działają jako domyślne, chyba że `world-origins` je nadpisze. Stare plany zachowują względne współrzędne.
 
-Użyj `online-mode=true`. Lokalny tryb testowy offline jest dopuszczany tylko na `127.0.0.1`. Przekazywanie czatu dotyczy jednego UUID w jednym świecie. Wiadomości zapisują się w `plugins/AuroraAiCraft/events/` i po włączeniu nasłuchu trafiają do sesji AI. Pliki można usunąć po zakończeniu sesji. Cofanie obejmuje do sześciu serii zmian w pamięci, do restartu serwera. Pomija bloki zmienione później na inny stan.
+`studio-mode: true` dotyczy wyłącznie stałego świata kreatywnego: pogodny dzień, zatrzymany czas, pogoda, ticki losowe i naturalne moby, plus punkt widokowy przy pierwszym wejściu. W trybie auto jest ignorowany. Użyj `online-mode=true`; testy offline wymagają `127.0.0.1`. Katalogi `events/`, `server-id` i `feedback-cursor.json` trzymaj prywatnie. Przy klonowaniu serwera nadaj klonowi świeżą tożsamość i pustą skrzynkę przed podłączeniem.
 
-### Lokalizacja plików
+### Profile połączeń
 
-`node plugins/AuroraAiCraft/mcp.mjs --check` wypisuje używany katalog. Skrypt odczytuje kolejno `STUDIO_DIR`, katalog obok skryptu zawierający `config.yml`, a następnie `plugins/AuroraAiCraft` obok skryptu. Kopia deweloperska może też znaleźć `Desktop/SpawnStudio/plugins/AuroraAiCraft` w katalogu domowym aktualnego użytkownika. Nie trzeba wpisywać nazwy konta systemowego.
+```sh
+node mcp.mjs --install --mode local --dir /srv/paper/plugins/AuroraAiCraft
+node mcp.mjs --install --mode ssh --host paper-nas --dir /srv/paper/plugins/AuroraAiCraft --node /usr/bin/node --script /opt/aurora/mcp.mjs --forced
+node mcp.mjs --install --mode docker --container paper --dir /data/plugins/AuroraAiCraft
+node mcp.mjs --check
+```
+
+Wybierz **jedną** instalację. `--dry-run` pokazuje wybór bez łączenia i zapisywania. Wykrywanie lokalne sprawdza katalog skryptu, katalog roboczy i pobliskie katalogi serwerów. Przy kilku trafieniach wymagany jest wybór. `--dir` nadpisuje wykrywanie. `--check` używa zapisanego profilu i weryfikuje identyfikator serwera oraz odpowiedź Paper. Brak serwera albo sprzeczne `STUDIO_DIR` zatrzymuje sprawdzenie. Aby zmienić serwer, wykonaj ponownie `--install`.
+
+Profil trafia do `$XDG_CONFIG_HOME/auroraaicraft/spawnstudio.json` (domyślnie `~/.config/auroraaicraft/`). Instalator tworzy kopię zapasową JSON-a użytkownika OpenCode i ustawia `mcp.servers.spawnstudio` na `type: local`, stały `cwd`, `pool: true` i protokół `2026-07-28`. Przy JSONC z komentarzami lub kilku plikach scal wydrukowany wpis ręcznie. Profile i poświadczenia trzymaj poza repozytorium.
+
+SSH używa aliasu OpenSSH, `-T`, ścisłej weryfikacji hosta, klucza bez haseł w trybie wsadowym, wyłączonego forwardingu i keepalive. Najpierw zweryfikuj odcisk hosta. `IdentityFile` albo `--key` przyjmują **ścieżkę**; `--ssh-config` wybiera osobny plik konfiguracji OpenSSH. Na serwerze zachowaj `from=`, `restrict` i wymuszoną komendę. Z `--forced` SSH wysyła `aurora-mcp`; serwer ustawia `STUDIO_DIR` i uruchamia własny skrypt Node. Lokalny skrypt przed przekazaniem MCP sprawdza tożsamość zdalną. SSH działa też przez VPN. Dla `docker` / `podman` użyj `exec -i` bez TTY. Most uruchamiaj obok skrzynki, z dostępem do plików współdzielonym z Paper. Unikaj SMB dla JSON-ów na żywo. Nie trzeba RCON, HTTP ani dodatkowego portu.
+
+### Hologramy, podgląd i wysyłka planów
+
+```json
+{"label":"Pracownia","holograms":[{"id":"pracownia","x":0.5,"y":3.2,"z":-2.5,"lines":["Pracownia","Narzędzia"],"color":"#FFD970","scale":1.2,"shadow":true,"background":"#40000000","billboard":"center","range":48}]}
+```
+
+Użyj `holograms` na najwyższym poziomie samodzielnie lub obok `cells` / `sections`. MCP `holo` przyjmuje `action: upsert` z polami jak wyżej, `list` albo `remove` z `id`. ID: 1–48 małych liter, cyfr, `_` lub `-`. Limit: 64 napisy na świat i plan; 1–8 linii zwykłego tekstu po maksymalnie 96 jednostek UTF-16. Współrzędne są względne i mogą być ułamkowe. Skala: 0.25–4; zasięg: 1–128 bloków; obrót: `center`, `vertical`, `horizontal` lub `fixed`. Kolory: `#RRGGBB`, tło: `#AARRGGBB`. Adventure renderuje tekst dosłownie. Natywne `TextDisplay` używają UUID świata i ID napisu; indeks w PDC świata odtwarza je po restarcie lub wczytaniu chunka. Powtórzony identyczny `upsert` nie dokłada cofania. Mieszany plan ma wspólny krok cofania.
+
+`preview` przyjmuje zapisany `name` albo wbudowany `label` z `cells` i/lub `holograms`. Obrys i tymczasowe napisy widzi tylko właściciel. Raport obejmuje do 32 768 operacji w wczytanych chunkach, liczbę zajętych pól i pierwsze 20 kolizji. `suggest: true` proponuje etykiety dla pojedynczych stołów zaklęć i beczek. Buduje wyłącznie po `/ai zatwierdź` w ciągu 60 s. Przed publikacją sprawdź komendy jako zwykły gracz. Granica z wełny sama nie dowodzi ochrony PvP.
+
+`upload` przyjmuje nowy `name` planu, UTF-8 w `data` i bajtowy `offset` (start od 0, dalej wartość zwróconą). W ostatniej części podaj małe SHA-256 całego pliku jako `sha256`. Limity: 65 536 bajtów na część, 2048 części, 8 000 000 bajtów łącznie. Pozostań w tym samym połączeniu i `guard`. Zweryfikowany JSON trafia do `plans/` atomowo na systemie z twardymi dowiązaniami. Istniejące plany są chronione. Paper waliduje treść przed `preview` lub `plan`.
 
 ## Własny projekt
 
@@ -176,8 +211,8 @@ mvn clean package
 node --test test/mcp.test.mjs
 ```
 
-Wynik: `target/AuroraAiCraft-1.2.1.jar`. Plugin wykonuje operacje świata na głównym wątku Paper. Most korzysta z lokalnego stdio MCP `2026-07-28` oraz plików JSON w katalogu pluginu. Nie wymaga RCON, dodatkowego portu ani klucza API w konfiguracji Paper.
+Wynik: `target/AuroraAiCraft-1.3.0.jar`. Wszystkie operacje świata działają na głównym wątku Paper.
 
 ## Licencja
 
-AuroraAiCraft, w tym plik JAR w wersji 1.2.1, jest dostępny na licencji [PolyForm Noncommercial 1.0.0](LICENSE). Możesz bezpłatnie pobierać plugin, używać go, modyfikować i udostępniać do celów niekomercyjnych. Sprzedaż pluginu lub pobieranie opłat za dostęp do niego wymaga odrębnej zgody właściciela praw. Przekazując kopię, dołącz [treść licencji](https://polyformproject.org/licenses/noncommercial/1.0.0) lub jej adres oraz wymagane informacje o prawach.
+AuroraAiCraft, w tym JAR 1.2.1, jest dostępny na licencji [PolyForm Noncommercial 1.0.0](LICENSE). Możesz bezpłatnie pobierać plugin, używać go, modyfikować i udostępniać do celów niekomercyjnych. Sprzedaż pluginu lub pobieranie opłat za dostęp do niego wymaga odrębnej zgody właściciela praw. Przekazując kopię, dołącz [treść licencji](https://polyformproject.org/licenses/noncommercial/1.0.0) lub jej adres oraz wymagane informacje o prawach.

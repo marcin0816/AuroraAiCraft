@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.3.0](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.0) - 2026-12-25
+
+### Worlds and guarded actions
+
+- `world: auto` follows the authorized player, waits offline, and honors `allowed-worlds`. A named world remains fixed mode; `world-origins` can override `center-x`/`floor-y`/`center-z` per world. Each world keeps its own queue and undo; leaving pauses work without transferring or resuming it.
+- Requests carry `serverId`, player and world UUIDs, `origin`, `boot` and `revision` (exposed as `guard`). Paper rechecks live state on execution, so delayed requests after a world or identity change are rejected.
+- `/ai doctor` distinguishes MCP connection, active listener, signal age and a nonce-confirmed AI reply, without changing blocks. Reconnect resumes from the last event ID without replaying builds.
+
+### Connection profiles
+
+- `mcp.mjs --install` / `--check` support local, SSH (including forced-command relay), Docker and Podman profiles, installation discovery with explicit choice, saved profiles and server-ID pinning. A failed check never silently falls back to another server.
+- Forced SSH profiles verify the remote server identity and directory before forwarding MCP stdio.
+
+### Holograms, preview and uploads
+
+- Native Paper `TextDisplay` holograms via MCP `holo` (`upsert`/`list`/`remove`) and optional plan `holograms`: fractional relative coordinates, multiline plain text, color, scale, shadow, background, billboard and range. World PDC restores labels after restart and chunk reload; upserts are idempotent and undoable.
+- Owner-only `preview` with outline, block count, collisions and suggested labels; only `/ai approve` builds it within 60 seconds.
+- `upload` transfers new plans in checkpointed UTF-8 chunks with byte offsets, SHA-256, size limits and atomic publication; existing plan names are protected.
+
+### Updating from 1.2.1
+
+Stop Paper, back up worlds/JAR/plugin folder and every standalone `mcp.mjs` (including the NAS forced-command copy), replace the JAR, keep `config.yml`/`plans/`, rerun `--install`/`--check`, and replace the automation action with `automation/feedback.js` in the same subscription. Roll back JAR, scripts, profile and automation together.
+
+**Supported versions: Paper 26.4.1, Java 25, Node.js 22.22.1 or 24, OpenCode V2.**
+
+Tested with 61 Java tests, 10 Node bridge tests, and isolated Paper 26.4.1 integration checks covering world changes during builds, SSH disconnect/reconnect, duplicate events, stale guards, repeated `upsert`, chunk reload, restart, preview approval and hologram undo.
+
 ## [1.2.1](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.2.1) - 2026-12-17
 
 ### Blocks, mechanisms and items

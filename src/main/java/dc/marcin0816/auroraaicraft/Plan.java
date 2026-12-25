@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 /**
  * Coordinates are relative to the configured centre and the top block of the ground.
  */
-record Plan(String label, List<Section> sections, int size) {
+record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms, int size) {
     static final int LIMIT = 150_000;
     private static final Pattern ID = Pattern.compile("(?:minecraft:)?[a-z0-9_]{1,80}");
     static final Placement RECONNECT = new Placement("reconnect", List.of(), null);
@@ -41,19 +41,33 @@ record Plan(String label, List<Section> sections, int size) {
         int left = Math.max(-128, x - 8), bottom = Math.max(-8, y - 5), north = Math.max(-128, z - 8);
         Box box = new Box(left, bottom, north, Math.min(128, x + 8) - left + 1,
                 Math.min(128, y + 5) - bottom + 1, Math.min(128, z + 8) - north + 1, RECONNECT);
-        return new Plan(label, List.of(new Section(label, label, List.of(box))), box.volume());
+        return new Plan(label, List.of(new Section(label, label, List.of(box))), List.of(), box.volume());
     }
 
     static Plan parse(JsonObject input) {
         String title = label(input, "label");
+        List<Hologram.Edit> holograms = new ArrayList<>();
+        if (input.has("holograms")) {
+            require(input.get("holograms").isJsonArray(), "holo.options");
+            var array = input.getAsJsonArray("holograms");
+            require(array.size() <= Hologram.LIMIT, "holo.limit");
+            Set<String> ids = new HashSet<>();
+            for (var element : array) {
+                require(element.isJsonObject(), "holo.options");
+                var edit = Hologram.Edit.parse(element.getAsJsonObject());
+                require(ids.add(edit.id()), "holo.duplicate");
+                holograms.add(edit);
+            }
+        }
         JsonArray sections = new JsonArray();
         if (input.has("sections")) sections = input.getAsJsonArray("sections");
-        else sections.add(input);
-        require(sections.size() > 0 && sections.size() <= 80, "plan.sections");
+        else if (input.has("cells")) sections.add(input);
+        require((!sections.isEmpty() || !holograms.isEmpty()) && sections.size() <= 80, "plan.sections");
         List<Section> steps = new ArrayList<>();
         int count = 0, stacks = 0;
         for (JsonElement element : sections) {
             JsonObject step = element.getAsJsonObject();
+            require(step == input || !step.has("holograms"), "holo.options");
             List<Box> boxes = new ArrayList<>();
             for (JsonElement row : step.getAsJsonArray("cells")) {
                 JsonArray cell = row.getAsJsonArray();
@@ -82,7 +96,7 @@ record Plan(String label, List<Section> sections, int size) {
             String name = label(step, "label");
             steps.add(new Section(name, step.has("labelEn") ? label(step, "labelEn") : name, boxes));
         }
-        return new Plan(title, steps, count);
+        return new Plan(title, List.copyOf(steps), List.copyOf(holograms), count + holograms.size());
     }
 
     private static Placement configured(String block, JsonElement options) {

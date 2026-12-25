@@ -5,8 +5,15 @@ language: auto
 # UUID of the one authorized player. Blank disables the bridge.
 # UUID jednego uprawnionego gracza. Puste pole wyłącza połączenie.
 owner-uuid: ''
-# Dedicated building world / Osobny świat do budowania
-world: studio
+# auto follows the authorized player. A world name locks the plugin to that world.
+# auto podąża za uprawnionym graczem. Nazwa świata ogranicza plugin do tego świata.
+world: auto
+# Empty = all worlds permitted by "world". / Pusta lista = bez dodatkowych ograniczeń.
+allowed-worlds: []
+# Optional overrides, in absolute X, Y, Z. / Opcjonalne środki w bezwzględnych X, Y, Z.
+# world-origins:
+#   world_nether: [0, 64, 0]
+world-origins: {}
 center-x: 0
 center-z: 0
 # Surface Y. Plans use relative Y: 0 = surface, 1 = first block above it.
@@ -16,6 +23,6 @@ blocks-per-tick: 12
 # Ordinary owner chat in the studio becomes feedback. /ai <text> works in either mode.
 # Przekazuj zwykły czat gracza w pracowni. /ai <tekst> działa w obu trybach.
 forward-chat: false
-# Optional on a dedicated flat creative server. Does not change other worlds.
-# Opcjonalny tryb pracowni dla osobnego, płaskiego świata kreatywnego.
+# Only for a fixed creative world. Ignored in auto mode.
+# Tylko dla stałego świata kreatywnego. Ignorowane w trybie auto.
 studio-mode: false

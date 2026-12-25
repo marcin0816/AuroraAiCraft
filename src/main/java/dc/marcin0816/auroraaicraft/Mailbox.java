@@ -24,17 +24,28 @@ import static dc.marcin0816.auroraaicraft.Plan.require;
  * Private file mailbox: no remote console, HTTP listener or player-controlled file paths.
  */
 final class Mailbox implements AutoCloseable {
-    record Request(String name, JsonObject args, Plan plan, long expires, long revision) {
+    record Request(String name, JsonObject args, Plan plan, long expires, BuildTarget target) {
+    }
+
+    record Signal(String profile, String version, long time, boolean subscribed) {
+        long age() {
+            return time == 0 ? -1 : Math.max(0, System.currentTimeMillis() - time) / 1000;
+        }
+
+        boolean connected() {
+            return time != 0 && age() < 25;
+        }
     }
 
     private final String boot = UUID.randomUUID().toString();
+    private final String serverId;
     private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
     private final Path root;
     private final AuroraAiCraft plugin;
     private final Messages messages;
     private final Gson gson = new Gson();
     private long lastEvent;
-    private volatile long listener;
+    private volatile Signal signal = new Signal("—", "—", 0, false);
 
     Mailbox(AuroraAiCraft plugin, Messages messages) throws IOException {
         this.plugin = plugin;
@@ -42,8 +53,22 @@ final class Mailbox implements AutoCloseable {
         root = plugin.getDataFolder().toPath();
         for (String name : new String[]{"events", "requests", "replies", "plans"})
             Files.createDirectories(root.resolve(name));
+        Path identity = root.resolve("server-id");
+        if (Files.notExists(identity)) write(identity, UUID.randomUUID().toString());
+        serverId = UUID.fromString(Files.readString(identity).strip()).toString();
+        try (var files = Files.newDirectoryStream(root.resolve("events"), "*.json")) {
+            for (Path file : files) {
+                String name = file.getFileName().toString();
+                if (name.matches("\\d{13,16}\\.json"))
+                    lastEvent = Math.max(lastEvent, Long.parseLong(name.substring(0, name.length() - 5)));
+            }
+        }
         io.scheduleWithFixedDelay(this::receive, 0, 150, TimeUnit.MILLISECONDS);
     }
+
+    String serverId() { return serverId; }
+    String boot() { return boot; }
+    Signal signal() { return signal; }
 
     static void write(Path target, String json) throws IOException {
         Path temp = Files.createTempFile(target.getParent(), ".new-", ".tmp");
@@ -89,19 +114,33 @@ final class Mailbox implements AutoCloseable {
 
     void state(Map<String, Object> info, boolean active) {
         info.put("active", active);
+        info.put("serverId", serverId);
         info.put("boot", boot);
         info.put("time", System.currentTimeMillis());
+        info.put("connected", signal.connected());
+        info.put("bridgeVersion", signal.version());
+        info.put("profile", signal.profile());
+        info.put("signalAge", signal.age());
         info.put("listener", listening());
         publish("state.json", info);
     }
 
     boolean listening() {
-        return System.currentTimeMillis() - listener < 25_000;
+        Signal s = signal;
+        return s.connected() && s.subscribed();
     }
 
     void feedback(String player, String text, Map<String, Object> context) {
+        event(Map.of("kind", "build", "text", text, "player", player, "context", context));
+    }
+
+    void probe(String player, String nonce, Map<String, Object> context) {
+        event(Map.of("kind", "doctor", "text", "/ai doctor", "probe", nonce, "player", player, "context", context));
+    }
+
+    private void event(Map<String, Object> data) {
         lastEvent = Math.max(lastEvent + 1, System.currentTimeMillis());
-        publish("events/" + lastEvent + ".json", Map.of("text", text, "player", player, "context", context));
+        publish("events/" + lastEvent + ".json", data);
     }
 
     private JsonObject read(Path file) throws IOException {
@@ -129,10 +168,37 @@ final class Mailbox implements AutoCloseable {
         if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, fn);
     }
 
+    private void heartbeat() throws IOException {
+        // A connected but unsubscribed second client must not mask a live subscriber.
+        for (String file : new String[]{"listener.json", "bridge.json"}) {
+            Path path = root.resolve(file);
+            if (!Files.isRegularFile(path) || Files.size(path) > 1024) continue;
+            try {
+                JsonObject pulse = read(path);
+                if (!pulse.has("boot") || !boot.equals(pulse.get("boot").getAsString())) continue;
+                long time = pulse.get("time").getAsLong();
+                if (time > System.currentTimeMillis() + 1000 || System.currentTimeMillis() - time >= 25_000) continue;
+                String version = pulse.get("version").getAsString();
+                String profile = pulse.get("profile").getAsString();
+                if (!version.matches("[0-9A-Za-z._-]{1,32}") || !profile.matches("[0-9A-Za-z._-]{1,48}")) continue;
+                boolean listening = file.equals("listener.json");
+                if (listening && !pulse.get("subscribed").getAsBoolean()) continue;
+                signal = new Signal(profile, version, time, listening);
+                return;
+            } catch (RuntimeException ignored) {
+                // Ignore legacy/incomplete heartbeats; never block request delivery on them.
+            }
+        }
+        if (signal.subscribed()) signal = new Signal(signal.profile(), signal.version(), signal.time(), false);
+    }
+
     private void receive() {
         try {
-            Path heartbeat = root.resolve("listener.json");
-            if (Files.exists(heartbeat)) listener = Files.getLastModifiedTime(heartbeat).toMillis();
+            heartbeat();
+        } catch (IOException ignored) {
+            // A bridge can disconnect between stat and read. Last known signal still expires.
+        }
+        try {
             try (var files = Files.newDirectoryStream(root.resolve("requests"), "*.json")) {
                 for (Path f : files) {
                     if (!f.getFileName().toString().matches("[0-9a-f-]{36}\\.json")) continue;
@@ -151,15 +217,18 @@ final class Mailbox implements AutoCloseable {
         try {
             JsonObject message = read(f);
             long expires = message.get("expires").getAsLong();
-            if (!boot.equals(message.get("boot").getAsString()) || expires < System.currentTimeMillis()) return;
+            require(boot.equals(message.get("boot").getAsString()) && expires > System.currentTimeMillis(),
+                    "error.expired");
             String name = message.get("name").getAsString();
             JsonObject args = message.getAsJsonObject("args");
+            BuildTarget target = name.equals("check") ? null : BuildTarget.parse(message.getAsJsonObject("target"));
             Plan plan = switch (name) {
                 case "plan" -> plan(args.get("name").getAsString());
+                case "preview" -> args.has("name") ? plan(args.get("name").getAsString()) : Plan.parse(args);
                 case "place" -> Plan.parse(args);
                 default -> null;
             };
-            request = new Request(name, args, plan, expires, message.get("revision").getAsLong());
+            request = new Request(name, args, plan, expires, target);
         } catch (Exception e) {
             publish(reply, error(e));
             return;
