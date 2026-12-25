@@ -1,3 +1,10 @@
+plugin: on
+# on / off: enable or disable the entire plugin on restart.
+# on / off: włącz lub wyłącz cały plugin po restarcie.
+# Maximum width × depth in blocks: 1–401 per side. One number = square.
+# Maksymalna szerokość × długość w blokach: 1–401 na bok, np. 200 lub 160x80.
+# /ai obszar 100x80 • /ai size 100x80 • /ai size reset
+build-size: 200
 # auto: Minecraft client language (Polish or English; fallback: English).
 # auto: język klienta Minecraft (polski lub angielski, domyślnie angielski).
 # Force a language / Wymuś język: pl | en

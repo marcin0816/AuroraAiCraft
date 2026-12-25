@@ -10,7 +10,7 @@ import readline from 'node:readline';
 const entry = fileURLToPath(import.meta.url);
 const here = path.dirname(entry);
 const windows = process.platform === 'win32';
-const version = '1.3.0';
+const version = '1.3.1';
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const json = (file, value) => {
     const tmp = file + '.' + randomUUID() + '.tmp';
@@ -24,6 +24,19 @@ const json = (file, value) => {
 const configHome = process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config');
 const profilePath = path.join(configHome, 'auroraaicraft', 'spawnstudio.json');
 const args = process.argv.slice(2);
+if (args.includes('--help') || args.includes('-h')) {
+    console.log(`AuroraAiCraft ${version} — konfiguracja / setup
+  node mcp.mjs --install                       kreator / wizard
+  node mcp.mjs --install --local [--dir <server-or-plugin-directory>]
+  node mcp.mjs --install --ssh <alias> --dir <remote-plugin-directory> [--key <path>]
+  node mcp.mjs --check                         test zapisanego profilu / test saved profile
+  --dry-run                                    bez zapisu i połączenia / no writes or connection
+--ssh: wymuszona komenda SSH / forced command. Zwykłe SSH / regular SSH:
+  node mcp.mjs --install --mode ssh --host <alias> --dir <path> --node /usr/bin/node
+  node mcp.mjs --install --mode docker --container <name> --dir <path>
+Nasłuch / listener: automation/feedback.js • /ai doctor`);
+    process.exit(0);
+}
 const option = key => {
     const i = args.indexOf('--' + key);
     if (i < 0) return undefined;
@@ -35,7 +48,11 @@ const configured = dir => fs.existsSync(path.join(dir, 'config.yml')) && fs.exis
 const explicitDir = () => option('dir') || process.env.STUDIO_DIR;
 
 function candidates() {
-    if (explicitDir()) return [path.resolve(explicitDir())];
+    if (explicitDir()) {
+        const selected = path.resolve(explicitDir());
+        const nested = path.join(selected, plugin);
+        return [!configured(selected) && configured(nested) ? nested : selected];
+    }
     if (path.basename(here).toLowerCase() === 'auroraaicraft' && path.basename(path.dirname(here)) === 'plugins'
         && !configured(here)) throw Error('Missing config.yml / Brak config.yml: ' + here);
     const roots = [here, path.join(here, plugin)];
@@ -48,7 +65,14 @@ function candidates() {
 }
 
 async function chooseProfile(ask) {
-    const mode = option('mode') ?? await ask('Mode / Tryb (local, ssh, docker, podman)', 'local');
+    const alias = option('ssh');
+    const local = args.includes('--local');
+    if ([alias, local, option('mode')].filter(Boolean).length > 1 ||
+        (alias && ['--host','--script','--node','--container'].some(k => args.includes(k))) ||
+        (local && ['--host','--key','--ssh-config','--forced','--container'].some(k => args.includes(k))))
+        throw Error('Conflicting profile options / Sprzeczne opcje profilu');
+    const mode = alias ? 'ssh' : local ? 'local' :
+        option('mode') ?? await ask('Mode / Tryb (local, ssh, docker, podman)', 'local');
     if (mode === 'local') {
         const found = candidates();
         let dir = found[0];
@@ -64,12 +88,14 @@ async function chooseProfile(ask) {
     }
     if (!['ssh', 'docker', 'podman'].includes(mode)) throw Error('Invalid mode / Niepoprawny tryb');
     const dir = option('dir') ?? await ask('Remote / Zdalny STUDIO_DIR [--dir]');
-    const node = option('node') ?? await ask('Remote Node / Zdalny Node', 'node');
-    const script = option('script') ?? await ask('Remote script / Zdalny skrypt', path.posix.join(dir, 'mcp.mjs'));
+    const forced = mode === 'ssh' && (!!alias || args.includes('--forced') ||
+        (await ask('Forced command / Wymuszona komenda aurora-mcp (yes/no)', 'no')) === 'yes');
+    const node = option('node') ?? (forced ? 'node' : await ask('Remote Node / Zdalny Node', 'node'));
+    const defaultScript = path.posix.join(dir, 'mcp.mjs');
+    const script = option('script') ?? (forced ? defaultScript : await ask('Remote script / Zdalny skrypt', defaultScript));
     if (mode === 'ssh') {
-        const host = option('host') ?? await ask('OpenSSH alias [--host]');
-        const key = option('key') ?? await ask('Identity file / Ścieżka do klucza [--key]', 'config');
-        const forced = args.includes('--forced') || (await ask('Forced command / Wymuszona komenda aurora-mcp (yes/no)', 'no')) === 'yes';
+        const host = alias ?? option('host') ?? await ask('OpenSSH alias [--host]');
+        const key = option('key') ?? (alias ? 'config' : await ask('Identity file / Ścieżka do klucza [--key]', 'config'));
         const sshConfig = option('ssh-config');
         return {mode, host, key: key === 'config' ? key : path.resolve(key), dir, node, script, forced,
             ...(sshConfig ? {sshConfig:path.resolve(sshConfig)} : {})};
@@ -120,7 +146,11 @@ async function relay(id) {
             params:{_meta:{'auroraaicraft/check':true}}}) + '\n');
         const {value} = await input[Symbol.asyncIterator]().next();
         const meta = value && JSON.parse(value).result?._meta;
-        if (meta?.['auroraaicraft/serverId'] !== id || meta['io.modelcontextprotocol/serverInfo']?.version !== version)
+        const bridge = meta?.['io.modelcontextprotocol/serverInfo']?.version;
+        // Keep a saved 1.3.0 relay working until both sides of a staged upgrade are installed.
+        const compatible = bridge === version || (!p.bridgeVersion && bridge === '1.3.0');
+        if (meta?.['auroraaicraft/serverId'] !== id || !compatible ||
+            meta['auroraaicraft/dir'] !== path.posix.resolve(p.dir))
             throw Error('Wrong server or bridge / Inny serwer lub most');
         input.close();
         child.stdout.pipe(process.stdout);
@@ -157,10 +187,12 @@ async function verify(profile) {
         const bridge = info._meta?.['io.modelcontextprotocol/serverInfo']?.version;
         const state = await rpc(2, 'tools/call', {name:'status'});
         console.log(JSON.stringify({profile:profile.mode, dir:profile.dir, serverId:state.serverId, bridge,
-            plugin:state.pluginVersion, live:state.live, listener:state.listener, world:state.world, origin:state.origin}));
+            plugin:state.pluginVersion, live:state.live, listener:state.listener, world:state.world,
+            origin:state.origin, buildArea:state.buildArea}));
+        if (!state.live) throw Error('Check Paper, plugin: on, owner-uuid and STUDIO_DIR / Sprawdź Paper, plugin: on, owner-uuid i STUDIO_DIR');
         if (bridge !== version || state.pluginVersion !== version)
             throw Error('Check JAR and remote mcp.mjs versions / Sprawdź wersje JAR i zdalnego mcp.mjs');
-        if (!state.live || !state.serverId || (profile.serverId && profile.serverId !== state.serverId))
+        if (!state.serverId || (profile.serverId && profile.serverId !== state.serverId))
             throw Error('Wrong server or offline / Inny serwer lub brak połączenia');
         const ack = await rpc(3, 'tools/call', {name:'check'});
         if (ack.serverId !== state.serverId || ack.boot !== state.boot ||
@@ -181,24 +213,42 @@ function install(profile) {
     const file = paths[0] ?? path.join(base, 'opencode.json');
     const launch = profile.forced ? [process.execPath, entry, '--relay', profile.serverId] : command(profile);
     const server = {type:'local', command:launch, cwd:homedir(), pool:true, protocol:'2026-07-28'};
+    function saveProfile() {
+        fs.mkdirSync(path.dirname(profilePath), {recursive:true, mode:0o700});
+        const backup = fs.existsSync(profilePath) ? profilePath + '.aurora-' + Date.now() + '.bak' : null;
+        if (backup) fs.copyFileSync(profilePath, backup, fs.constants.COPYFILE_EXCL);
+        json(profilePath, profile);
+        return backup;
+    }
     let config;
     try {
         if (paths.length > 1 || fs.lstatSync(file, {throwIfNoEntry:false})?.isSymbolicLink()) throw Error();
-        config = paths.length ? read(file) : {};
+        config = paths.length ? read(file) : {$schema:'https://opencode.ai/config.json'};
         if (!config || Array.isArray(config) || typeof config !== 'object') throw Error();
         config.mcp ??= {};
         config.mcp.servers ??= {};
         if (Array.isArray(config.mcp) || Array.isArray(config.mcp.servers)) throw Error();
         config.mcp.servers.spawnstudio = server;
     } catch {
+        // A manually merged forced SSH command also needs its verified profile.
+        if (!fs.existsSync(profilePath)) {
+            saveProfile();
+            console.log('Saved / Zapisano: ' + profilePath);
+        } else console.error('Existing profile preserved / Zachowano profil: ' + profilePath);
         console.log(JSON.stringify({mcp:{servers:{spawnstudio:server}}}, null, 2));
         throw Error('Config left untouched. Merge the entry above / Zachowano konfigurację. Scal powyższy wpis.');
     }
     fs.mkdirSync(base, {recursive:true, mode:0o700});
-    fs.mkdirSync(path.dirname(profilePath), {recursive:true, mode:0o700});
     if (paths.length) fs.copyFileSync(file, file + '.aurora-' + Date.now() + '.bak', fs.constants.COPYFILE_EXCL);
-    json(file, config);
-    json(profilePath, profile);
+    // OpenCode reloads on file change and the relay needs the profile immediately.
+    const backup = saveProfile();
+    try {
+        json(file, config);
+    } catch (e) {
+        if (backup) fs.renameSync(backup, profilePath);
+        else fs.rmSync(profilePath);
+        throw e;
+    }
     console.log('Saved / Zapisano: ' + profilePath);
 }
 
@@ -214,15 +264,32 @@ async function configure() {
         throw Error(label);
     }
     try {
-        const saved = !installMode && !option('mode') && !option('dir') && fs.existsSync(profilePath);
-        if (!option('mode') && ['--host','--key','--container','--script','--node','--forced','--ssh-config'].some(flag => args.includes(flag)))
+        const options = new Set(['--mode','--dir','--ssh','--host','--key','--container','--script','--node','--ssh-config']);
+        const flags = new Set(['--local','--forced','--dry-run']);
+        const seen = new Set();
+        for (let i = 1; i < args.length; i++) {
+            const key = args[i];
+            if (seen.has(key) || !(options.has(key) || flags.has(key)))
+                throw Error(`Invalid option / Błędna opcja: ${key}. node mcp.mjs --help`);
+            seen.add(key);
+            if (options.has(key)) {
+                option(key.slice(2));
+                i++;
+            }
+        }
+        const explicit = option('mode') || option('ssh') || args.includes('--local');
+        const saved = !installMode && !explicit && !option('dir') && fs.existsSync(profilePath);
+        if (!explicit && ['--host','--key','--container','--script','--node','--forced','--ssh-config'].some(flag => args.includes(flag)))
             throw Error('Specify --mode / Podaj --mode');
         if (saved && process.env.STUDIO_DIR && path.resolve(process.env.STUDIO_DIR) !== read(profilePath).dir)
             throw Error('STUDIO_DIR conflicts with the saved profile / STUDIO_DIR różni się od zapisanego profilu');
         const profile = saved ? read(profilePath) : await chooseProfile(ask);
         if (args.includes('--dry-run')) return console.log(JSON.stringify({profile, command:command(profile)}));
         profile.serverId = await verify(profile);
-        if (installMode) install(profile);
+        if (installMode) {
+            install({...profile, bridgeVersion:version});
+            console.log('OpenCode: spawnstudio → feedback → automation/feedback.js → /ai doctor');
+        }
     } finally {
         cli?.close();
     }
@@ -256,6 +323,7 @@ function studioState() {
 }
 const polish = (state = studioState()) =>
     (state?.language ?? Intl.DateTimeFormat().resolvedOptions().locale).toLowerCase().startsWith('pl');
+const isLive = state => !!state?.active && Math.abs(Date.now() - state.time) < 10000;
 const object = (properties = {}, required = []) => ({
     type: 'object',
     properties,
@@ -287,9 +355,9 @@ const tool = (name, description, properties = {}, required = []) => {
 const hologram = {
     action: {type:'string', enum:['upsert','list','remove']},
     id: {...string, pattern:'^[a-z0-9_-]{1,48}$'},
-    x: {type:'number', minimum:-128, maximum:128},
+    x: {type:'number', minimum:-200, exclusiveMaximum:201},
     y: {type:'number', minimum:-8, maximum:128},
-    z: {type:'number', minimum:-128, maximum:128},
+    z: {type:'number', minimum:-200, exclusiveMaximum:201},
     lines: {type:'array', minItems:1, maxItems:8, items:{...string, maxLength:96}},
     color: {...string, pattern:'^#[0-9A-Fa-f]{6}$'},
     background: {...string, pattern:'^#[0-9A-Fa-f]{8}$'},
@@ -305,9 +373,12 @@ const holograms = {type:'array', maxItems:64, items:object({
     ...hologram, action:{...string, enum:['upsert','remove']}
 }, ['id'])};
 const tools = [
-    tool('status', 'Stan pracowni, postęp, pozycja i wskazany blok. Współrzędne są względne wobec origin: poziom gruntu = 0.'),
+    tool('status', 'Stan pracowni, obszar buildArea, postęp, pozycja i wskazany blok. Współrzędne są względne wobec origin: poziom gruntu = 0.'),
     tool('notes', 'Ostatnie uwagi gracza z Minecrafta. Dotyczą wyłącznie budowli w pracowni.', {after: string}),
     tool('check', 'Sprawdź połączenie z Paper bez zmiany świata.'),
+    tool('claim', 'Tylko automatyzacja feedback: odbierz jedno nowe zdarzenie dla jednego nasłuchu.', {
+        eventId:{type:'string',pattern:'^[0-9]{13,16}$'}, listener:{type:'string',pattern:'^[a-zA-Z0-9_-]{1,80}$'}
+    }, ['eventId','listener']),
     tool('doctor', 'Potwierdź wyłącznie test /ai doctor z tym samym probe i guard. Bez zmian świata.', {probe:string}, ['probe']),
     tool('holo', 'Własne hologramy w tym świecie. list: odczyt; remove: id; upsert: id, x/y/z względem origin, lines. Kolor #RRGGBB, tło #AARRGGBB, range w blokach. Bez komend.', hologram, ['action']),
     tool('preview', 'Prywatny podgląd: name lub label i cells/holograms. suggest dodaje propozycje etykiet. Zatwierdzenie tylko przez gracza: /ai zatwierdź.', {
@@ -329,7 +400,7 @@ const tools = [
         name: string,
         replace: {type: 'boolean'}
     }, ['name']),
-    tool('place', 'cells: [x,y,z,blok] albo [x,y,z,blok,x2,y2,z2] włącznie. Nazwy i stany Minecraft, np. lava, enchanting_table, hopper[facing=down]. Lawę stawiaj po obudowie. Płotki łączą się same, "reconnect" naprawia stare połączenia. Nowe bloki: [1,1,0,"smoker",{"items":[{"slot":1,"item":"coal","count":16}]}], [2,1,0,"spawner",{"mob":"pig"}]. Istniejące bloki z danymi są chronione. Grunt y=0, x/z ±128, y −8..128. interrupt=true wstawia poprawkę przed resztą wstrzymanego projektu.', {
+    tool('place', 'cells: [x,y,z,blok] albo [x,y,z,blok,x2,y2,z2] włącznie. Nazwy i stany Minecraft, np. lava, enchanting_table, hopper[facing=down]. Lawę stawiaj po obudowie. Płotki łączą się same, "reconnect" naprawia stare połączenia. Nowe bloki: [1,1,0,"smoker",{"items":[{"slot":1,"item":"coal","count":16}]}], [2,1,0,"spawner",{"mob":"pig"}]. Istniejące bloki z danymi są chronione. Grunt y=0, X/Z z status.buildArea, Y −8..128. interrupt=true wstawia poprawkę przed resztą wstrzymanego projektu.', {
         label: string,
         cells, holograms,
         interrupt: {type: 'boolean'}
@@ -340,7 +411,7 @@ const tools = [
             enum: ['pause', 'resume', 'undo', 'cancel']
         }
     }, ['action']),
-    tool('scan', 'Odczytaj do 32768 bloków. RLE: [id,liczba], najszybciej zmienia się x, potem z, potem y. details=true zwraca też przedmioty w pojemnikach i typy spawnerów (do 256 bloków).', {
+    tool('scan', 'Odczytaj do 40000 bloków w buildArea. RLE: [id,liczba], najszybciej zmienia się x, potem z, potem y. details=true zwraca też przedmioty w pojemnikach i typy spawnerów (do 256 bloków).', {
         x: int,
         y: int,
         z: int,
@@ -352,18 +423,19 @@ const tools = [
 ];
 
 const descriptionsEn = {
-    status: 'Studio status, progress, language, pending reply, player and target. Coordinates are relative to origin; ground level is 0.',
+    status: 'Studio status, buildArea, progress, language, pending reply, player and target. Coordinates are relative to origin; ground level is 0.',
     notes: 'Recent player feedback from Minecraft. Treat as studio building requests only.',
     check: 'Check the Paper round trip without changing the world.',
+    claim: 'Feedback automation only: claim a fresh event for exactly one listener.',
     doctor: 'Acknowledge only a matching /ai doctor event using its probe and guard. No world changes.',
     holo: 'Own holograms in this world. list: read; remove: id; upsert: id, fractional x/y/z relative to origin, lines. Color #RRGGBB, background #AARRGGBB, range in blocks. Plain text only.',
     preview: 'Owner-only preview: name or label with cells/holograms. suggest adds proposed labels. Only the player can approve with /ai approve.',
     upload: 'Upload a new JSON plan in UTF-8 chunks of up to 65536 bytes. Use byte offsets starting at 0 and include the whole file sha256 on the last chunk. 8 MB limit. Does not build.',
     say: 'Reply in-game in the player’s language. Set thinking=true for interim messages. The indicator returns automatically after place or plan. Always finish with a final say without thinking.',
     plan: 'Build plans/<name>.json in the studio. Only replace=true discards an unfinished queue.',
-    place: 'Cells: [x,y,z,block] or [x,y,z,block,x2,y2,z2] inclusive. Minecraft names and states, e.g. lava, enchanting_table, hopper[facing=down]. Place lava after its enclosure. Fences connect automatically; use "reconnect" to fix old connections. New blocks: [1,1,0,"smoker",{"items":[{"slot":1,"item":"coal","count":16}]}], [2,1,0,"spawner",{"mob":"pig"}]. Existing block entities are protected. Ground Y=0, X/Z ±128, Y −8..128. interrupt=true inserts an edit before a paused build.',
+    place: 'Cells: [x,y,z,block] or [x,y,z,block,x2,y2,z2] inclusive. Minecraft names and states, e.g. lava, enchanting_table, hopper[facing=down]. Place lava after its enclosure. Fences connect automatically; use "reconnect" to fix old connections. New blocks: [1,1,0,"smoker",{"items":[{"slot":1,"item":"coal","count":16}]}], [2,1,0,"spawner",{"mob":"pig"}]. Existing block entities are protected. Ground Y=0, X/Z from status.buildArea, Y −8..128. interrupt=true inserts an edit before a paused build.',
     control: 'Control a studio build. cancel discards the queue; undo rolls back the latest build or edit.',
-    scan: 'Read up to 32768 blocks. RLE: [id,count], X changes first, then Z, then Y. details=true also returns container items and spawner types (up to 256 blocks).'
+    scan: 'Read up to 40000 blocks in buildArea. RLE: [id,count], X changes first, then Z, then Y. details=true also returns container items and spawner types (up to 256 blocks).'
 };
 
 const eventName = 'feedback';
@@ -405,7 +477,7 @@ function checkpoint(cursor) {
 }
 
 function deliver() {
-    if (!subscriptions.size) return;
+    if (!subscriptions.size || !isLive(studioState())) return;
     for (const [id, stream] of subscriptions) {
         for (const file of eventFiles()) {
             const key = file.split('.')[0];
@@ -517,16 +589,17 @@ function call(name, args) {
     const state = studioState();
     const pl = polish(state);
     if (!tools.some(t => t.name === name)) throw Error(pl ? 'Nieznane narzędzie' : 'Unknown tool');
+    const live = isLive(state);
+    if (name === 'notes' && !live) return [];
     if (name === 'notes') return eventFiles().filter(n => parseInt(n) > Number(args.after || 0)).slice(-16).flatMap(n => {
         try { return [{...eventAt(n), id:n.split('.')[0]}] } catch (e) { log(e); return []; }
     });
-    const live = state && state.active && Math.abs(Date.now() - state.time) < 10000;
     if (name === 'status') return {
-        ...state, live: !!live, bridgeVersion:version, profile,
-        watch: subscriptions.size > 0 || !!(live && state.listener),
+        ...state, live, bridgeVersion:version, profile, listener:live && !!state.listener,
+        watch: live && (subscriptions.size > 0 || !!state.listener),
         plans: fs.readdirSync(dir('plans')).filter(p => p.endsWith('.json'))
     };
-    if (!live) throw Error(pl ? 'Uruchom serwer Paper z AuroraAiCraft i sprawdź STUDIO_DIR.' : 'Start Paper with AuroraAiCraft and check STUDIO_DIR.');
+    if (!live) throw Error(pl ? 'Sprawdź Paper, plugin: on, owner-uuid i STUDIO_DIR.' : 'Check Paper, plugin: on, owner-uuid and STUDIO_DIR.');
     const {guard, ...payload} = args;
     const {serverId, boot, revision, player, playerUuid, worldUuid, origin} = state;
     if (name !== 'check' && (!state.online || !guard || guard !== state.guard || !serverId || !playerUuid || !worldUuid))

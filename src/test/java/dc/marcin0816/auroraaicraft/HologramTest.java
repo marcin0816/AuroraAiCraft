@@ -18,7 +18,7 @@ class HologramTest {
 
     private static Plan plan(String options, String labels) {
         return Plan.parse(JsonParser.parseString("{\"label\":\"Test\"," + options +
-                "\"holograms\":[" + labels + "]}").getAsJsonObject());
+                "\"holograms\":[" + labels + "]}").getAsJsonObject(), BuildArea.LEGACY);
     }
 
     @Test
@@ -34,7 +34,7 @@ class HologramTest {
         assertEquals("#80000000", h.background());
         assertEquals(1.5, h.scale());
         assertEquals("vertical", h.billboard());
-        assertEquals(h, Hologram.Edit.parse(new Gson().toJsonTree(h).getAsJsonObject()).value());
+        assertEquals(h, Hologram.Edit.parse(new Gson().toJsonTree(h).getAsJsonObject(), BuildArea.LEGACY).value());
     }
 
     @Test

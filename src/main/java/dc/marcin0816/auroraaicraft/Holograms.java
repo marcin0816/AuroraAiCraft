@@ -48,7 +48,8 @@ final class Holograms {
             var saved = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonArray();
             require(saved.size() <= Hologram.LIMIT, "holo.limit");
             for (var entry : saved) {
-                var edit = Hologram.Edit.parse(entry.getAsJsonObject());
+                // Shrinking a build area must not invalidate previously saved displays.
+                var edit = Hologram.Edit.parse(entry.getAsJsonObject(), BuildArea.LARGEST);
                 require(edit.value() != null && labels.putIfAbsent(edit.id(), edit.value()) == null, "holo.options");
             }
         }
@@ -62,9 +63,11 @@ final class Holograms {
         return labels.isEmpty();
     }
 
-    void validate(List<Hologram.Edit> edits) {
+    void validate(List<Hologram.Edit> edits, BuildArea area) {
         var ids = new HashSet<>(labels.keySet());
         for (var edit : edits) {
+            area.check(labels.get(edit.id()));
+            area.check(edit.value());
             if (edit.value() == null) ids.remove(edit.id());
             else ids.add(edit.id());
             require(ids.size() <= Hologram.LIMIT, "holo.limit");

@@ -36,15 +36,15 @@ record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms,
         }
     }
 
-    static Plan reconnect(String label, int x, int y, int z) {
-        checkPoint(x, y, z);
-        int left = Math.max(-128, x - 8), bottom = Math.max(-8, y - 5), north = Math.max(-128, z - 8);
-        Box box = new Box(left, bottom, north, Math.min(128, x + 8) - left + 1,
-                Math.min(128, y + 5) - bottom + 1, Math.min(128, z + 8) - north + 1, RECONNECT);
+    static Plan reconnect(String label, int x, int y, int z, BuildArea area) {
+        area.check(x, y, z);
+        int left = Math.max(area.minX(), x - 8), bottom = Math.max(-8, y - 5), north = Math.max(area.minZ(), z - 8);
+        Box box = new Box(left, bottom, north, Math.min(area.maxX(), x + 8) - left + 1,
+                Math.min(128, y + 5) - bottom + 1, Math.min(area.maxZ(), z + 8) - north + 1, RECONNECT);
         return new Plan(label, List.of(new Section(label, label, List.of(box))), List.of(), box.volume());
     }
 
-    static Plan parse(JsonObject input) {
+    static Plan parse(JsonObject input, BuildArea area) {
         String title = label(input, "label");
         List<Hologram.Edit> holograms = new ArrayList<>();
         if (input.has("holograms")) {
@@ -54,7 +54,7 @@ record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms,
             Set<String> ids = new HashSet<>();
             for (var element : array) {
                 require(element.isJsonObject(), "holo.options");
-                var edit = Hologram.Edit.parse(element.getAsJsonObject());
+                var edit = Hologram.Edit.parse(element.getAsJsonObject(), area);
                 require(ids.add(edit.id()), "holo.duplicate");
                 holograms.add(edit);
             }
@@ -77,8 +77,8 @@ record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms,
                 int x2 = single ? x : number(cell.get(4));
                 int y2 = single ? y : number(cell.get(5));
                 int z2 = single ? z : number(cell.get(6));
-                checkPoint(x, y, z);
-                checkPoint(x2, y2, z2);
+                area.check(x, y, z);
+                area.check(x2, y2, z2);
                 require(cell.get(3).isJsonPrimitive() && cell.get(3).getAsJsonPrimitive().isString(), "plan.block");
                 String block = cell.get(3).getAsString();
                 require(!block.isBlank() && block.length() < 384, "plan.block");
@@ -124,11 +124,6 @@ record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms,
         require(value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
                 && ID.matcher(value.getAsString()).matches(), "plan.id");
         return value.getAsString().replace("minecraft:", "");
-    }
-
-    static void checkPoint(int x, int y, int z) {
-        require(x >= -128 && x <= 128 && z >= -128 && z <= 128 && y >= -8 && y <= 128,
-                "plan.bounds");
     }
 
     static int number(JsonElement n) {

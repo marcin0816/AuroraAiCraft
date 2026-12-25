@@ -20,6 +20,8 @@ class StudioSettingsTest {
         var defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(
                 Objects.requireNonNull(getClass().getResourceAsStream("/config.yml")), StandardCharsets.UTF_8));
         var fresh = WorldSettings.read(defaults);
+        assertTrue(WorldSettings.enabled(defaults));
+        assertEquals(new BuildArea(200, 200), fresh.limit());
         assertTrue(fresh.auto());
         assertTrue(fresh.accepts("other"));
         assertEquals(List.of(0, 63, 0), fresh.origin("other").coordinates());
@@ -30,10 +32,58 @@ class StudioSettingsTest {
         old.set("floor-y", 67);
         old.set("center-x", 42);
         var fixed = WorldSettings.read(old);
+        assertEquals(BuildArea.LEGACY, fixed.limit());
         assertFalse(fixed.auto());
         assertTrue(fixed.accepts("studio"));
         assertFalse(fixed.accepts("other"));
         assertEquals(List.of(42, 67, 0), fixed.origin("studio").coordinates());
+    }
+
+    @Test
+    void switchAcceptsYamlBooleansAndQuotedValuesAndRejectsMistakes() throws Exception {
+        var config = new YamlConfiguration();
+        assertTrue(WorldSettings.enabled(config));
+        for (String value : List.of("off", "'off'", "OFF", "false", "\"false\"")) {
+            config.loadFromString("plugin: " + value);
+            assertFalse(WorldSettings.enabled(config));
+        }
+        for (String value : List.of("on", "'on'", "true", "\"true\"")) {
+            config.loadFromString("plugin: " + value);
+            assertTrue(WorldSettings.enabled(config));
+        }
+        config.set("plugin", "of");
+        assertThrows(Messages.Problem.class, () -> WorldSettings.enabled(config));
+    }
+
+    @Test
+    void exactDimensionsApplyToBothEndsHologramsScansAndRepairs() throws Exception {
+        var cfg = new YamlConfiguration();
+        cfg.loadFromString("build-size: 200");
+        var area = WorldSettings.read(cfg).limit();
+        assertEquals(-100, area.minX());
+        assertEquals(99, area.maxZ());
+        var json = com.google.gson.JsonParser.parseString("""
+            {"label":"Area","cells":[[99,0,99,"stone",-100,0,-100]],
+             "holograms":[{"id":"h","x":99.5,"y":1,"z":-100,"lines":["ok"]}]}
+            """).getAsJsonObject();
+        assertEquals(BuildArea.READ_LIMIT + 1, Plan.parse(json, area).size());
+        assertThrows(Messages.Problem.class, () -> Plan.parse(json, BuildArea.parse("199")));
+        json.getAsJsonArray("holograms").get(0).getAsJsonObject().addProperty("x",100);
+        assertThrows(Messages.Problem.class, () -> Plan.parse(json, area));
+        json.remove("holograms");
+        json.getAsJsonArray("cells").get(0).getAsJsonArray().set(4, new com.google.gson.JsonPrimitive(-101));
+        assertThrows(Messages.Problem.class, () -> Plan.parse(json, area));
+        var small = BuildArea.parse("5x4");
+        assertTrue(area.covers(small));
+        assertFalse(small.covers(area));
+        assertEquals(new Plan.Box(-2, -5, -2, 5, 11, 4, Plan.RECONNECT),
+                Plan.reconnect("test", 0, 0, 0, small).sections().getFirst().boxes().getFirst());
+        assertThrows(Messages.Problem.class, () -> small.check(new Plan.Box(2, 0, 1, 2, 1, 1, Plan.RECONNECT)));
+        assertEquals(new BuildArea(401, 200), BuildArea.parse("401 × 200"));
+        for (var bad : List.of("0", "402", "200x0", "-1", "3.5", "10x20x3", "50foo", "")) {
+            cfg.set("build-size", bad);
+            assertThrows(Messages.Problem.class, () -> WorldSettings.read(cfg), bad);
+        }
     }
 
     @Test

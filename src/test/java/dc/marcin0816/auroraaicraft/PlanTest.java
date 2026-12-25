@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PlanTest {
     private static Plan parse(String json) {
-        return Plan.parse(JsonParser.parseString(json).getAsJsonObject());
+        return Plan.parse(JsonParser.parseString(json).getAsJsonObject(), BuildArea.LEGACY);
     }
 
     @Test
@@ -61,10 +61,10 @@ class PlanTest {
 
     @Test
     void repairsAreClippedAtTheStudioBoundary() {
-        var plan = Plan.reconnect("Fences", -128, -8, 128);
+        var plan = Plan.reconnect("Fences", -128, -8, 128, BuildArea.LEGACY);
         assertEquals(new Plan.Box(-128, -8, 120, 9, 6, 9, Plan.RECONNECT),
                 plan.sections().getFirst().boxes().getFirst());
-        assertThrows(Messages.Problem.class, () -> Plan.reconnect("Fences", 0, 0, 129));
+        assertThrows(Messages.Problem.class, () -> Plan.reconnect("Fences", 0, 0, 129, BuildArea.LEGACY));
     }
 
     @ParameterizedTest

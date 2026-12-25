@@ -17,7 +17,7 @@ record Hologram(String id, double x, double y, double z, List<String> lines, Str
             "shadow", "background", "billboard", "range");
 
     record Edit(String id, Hologram value) {
-        static Edit parse(JsonObject input) {
+        static Edit parse(JsonObject input, BuildArea area) {
             String id = string(input, "id", "");
             require(id.matches("[a-z0-9_-]{1,48}"), "holo.id");
             String action = string(input, "action", "upsert");
@@ -45,8 +45,8 @@ record Hologram(String id, double x, double y, double z, List<String> lines, Str
                     && Set.of("center", "fixed", "vertical", "horizontal").contains(billboard), "holo.options");
             require(!input.has("shadow") || input.get("shadow").isJsonPrimitive()
                     && input.getAsJsonPrimitive("shadow").isBoolean(), "holo.options");
-            return new Edit(id, new Hologram(id, number(input, "x", -128, 128, null),
-                    number(input, "y", -8, 128, null), number(input, "z", -128, 128, null),
+            return new Edit(id, new Hologram(id, number(input, "x", area.minX(), Math.nextDown(area.maxX() + 1.0), null),
+                    number(input, "y", -8, 128, null), number(input, "z", area.minZ(), Math.nextDown(area.maxZ() + 1.0), null),
                     List.copyOf(lines), color, number(input, "scale", 0.25, 4, 1.0),
                     !input.has("shadow") || input.get("shadow").getAsBoolean(), background, billboard,
                     number(input, "range", 1, 128, 48.0)));

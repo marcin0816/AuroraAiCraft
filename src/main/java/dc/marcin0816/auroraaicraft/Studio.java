@@ -24,8 +24,11 @@ final class Studio {
     private final Messages messages;
     private final Holograms holograms;
     private final WorldSettings.Origin origin;
+    private final BuildArea limit;
+    private BuildArea area;
     private final Deque<Run> jobs = new ArrayDeque<>();
-    private final Deque<Deque<Change>> history = new ArrayDeque<>();
+    private record Journal(BuildArea area, Deque<Change> changes) {}
+    private final Deque<Journal> history = new ArrayDeque<>();
     private Deque<Change> undo;
     private boolean paused;
     private int conflicts;
@@ -45,17 +48,18 @@ final class Studio {
     private final class Run {
         final Plan plan;
         final Map<Plan.Placement, BlockSpec> palette = new HashMap<>();
-        final Deque<Change> previous;
+        final Journal previous;
         int section, box, index, done, skipped, hologram;
-        Deque<Change> journal;
+        Journal journal;
 
-        Run(Plan plan, Deque<Change> previous) {
+        Run(Plan plan, Journal previous) {
             this.plan = plan;
             this.previous = previous;
-            holograms.validate(plan.holograms());
+            holograms.validate(plan.holograms(), area);
             int tiles = 0;
             for (var stage : plan.sections())
                 for (var box : stage.boxes()) {
+                    area.check(box);
                     if (box.placement().equals(Plan.RECONNECT)) continue;
                     BlockSpec spec = palette.computeIfAbsent(box.placement(), p -> BlockSpec.parse(p, world));
                     require(palette.size() <= 1024, "error.palette");
@@ -69,7 +73,7 @@ final class Studio {
             if (journal == null || journal != history.peek()) {
                 journal = newJournal();
             }
-            journal.push(change);
+            journal.changes().push(change);
         }
 
         void place(Block target, Plan.Placement placement) {
@@ -100,7 +104,7 @@ final class Studio {
 
             for (BlockFace face : Connections.SIDES) {
                 Block neighbor = target.getRelative(face);
-                if (Math.abs(neighbor.getX() - cx) > 128 || Math.abs(neighbor.getZ() - cz) > 128) continue;
+                if (!area.contains(neighbor.getX() - cx, neighbor.getZ() - cz)) continue;
                 BlockData before = neighbor.getBlockData();
                 BlockData after = Connections.towards(before, face.getOppositeFace(), next);
                 if (!before.equals(after)) {
@@ -135,11 +139,14 @@ final class Studio {
     }
 
     Studio(World world, WorldSettings.Origin origin, int speed, Messages messages, Consumer<String> announce,
-           Holograms holograms) {
+           Holograms holograms, BuildArea limit) {
         int cx = origin.x(), floor = origin.y(), cz = origin.z();
         require(floor >= world.getMinHeight() + 8 && floor < world.getMaxHeight() - 128, "config.floor");
-        require(cx >= -29_999_800 && cx <= 29_999_800 && cz >= -29_999_800 && cz <= 29_999_800,
+        require(Math.abs((long) cx) <= 29_999_800 && Math.abs((long) cz) <= 29_999_800 &&
+                Math.abs((long) cx + limit.minX()) < 30_000_000 && Math.abs((long) cx + limit.maxX()) < 30_000_000 &&
+                Math.abs((long) cz + limit.minZ()) < 30_000_000 && Math.abs((long) cz + limit.maxZ()) < 30_000_000,
                 "config.center");
+        this.area = this.limit = limit;
         this.messages = messages;
         this.holograms = holograms;
         this.origin = origin;
@@ -155,8 +162,8 @@ final class Studio {
         return origin;
     }
 
-    private Deque<Change> newJournal() {
-        Deque<Change> journal = new ArrayDeque<>();
+    private Journal newJournal() {
+        Journal journal = new Journal(area, new ArrayDeque<>());
         history.push(journal);
         while (history.size() > 6) history.removeLast();
         return journal;
@@ -164,6 +171,19 @@ final class Studio {
 
     List<Hologram> labels() {
         return holograms.list();
+    }
+
+    BuildArea area() { return area; }
+
+    String areaInfo() {
+        return messages.text("area.status", area, area.minX(), area.maxX(), area.minZ(), area.maxZ(), limit);
+    }
+
+    void resize(String size) {
+        require(!busy(), "chat.busy");
+        var next = size.equals("reset") ? limit : BuildArea.parse(size);
+        require(limit.covers(next), "area.limit", limit);
+        area = next;
     }
 
     Preview preview(Player player, BuildTarget target, Plan plan, boolean suggest) {
@@ -174,8 +194,9 @@ final class Studio {
 
     void edit(Hologram.Edit edit) {
         require(!busy(), "chat.busy");
+        holograms.validate(List.of(edit), area);
         Change change = holograms.apply(edit);
-        if (change != null) newJournal().push(change);
+        if (change != null) newJournal().changes().push(change);
     }
 
     Location lookout() {
@@ -205,7 +226,7 @@ final class Studio {
     void reconnect(Player player) {
         Location pos = player.getLocation();
         start(Plan.reconnect(messages.text("build.reconnect"), pos.getBlockX() - cx, pos.getBlockY() - floor,
-                pos.getBlockZ() - cz), false, false);
+                pos.getBlockZ() - cz, area), false, false);
     }
 
     void start(Plan plan, boolean replace, boolean interrupt) {
@@ -249,7 +270,8 @@ final class Studio {
                     }
                 }
                 require(!history.isEmpty(), "undo.empty");
-                undo = history.pop();
+                require(area.covers(history.peek().area()), "area.undo", history.peek().area());
+                undo = history.pop().changes();
                 conflicts = 0;
                 paused = false;
                 announce.accept(messages.text("undo.start", undo.size()));
@@ -305,6 +327,7 @@ final class Studio {
         state.put("language", messages.language());
         state.put("worldUuid", world.getUID().toString());
         state.put("origin", origin.coordinates());
+        state.put("buildArea", area.describe(limit));
         state.put("online", p != null);
         state.put("busy", busy());
         state.put("progress", progress());
@@ -325,11 +348,12 @@ final class Studio {
     Map<String, Object> scan(JsonObject args) {
         int x = Plan.number(args.get("x")), y = Plan.number(args.get("y")), z = Plan.number(args.get("z"));
         int dx = Plan.number(args.get("dx")), dy = Plan.number(args.get("dy")), dz = Plan.number(args.get("dz"));
-        require(dx > 0 && dx <= 257 && dy > 0 && dy <= 137 && dz > 0 && dz <= 257 && dx * dy * dz <= 32768, "error.scan");
+        require(dx > 0 && dx <= area.width() && dy > 0 && dy <= 137 && dz > 0 && dz <= area.depth()
+                && dx * dy * dz <= BuildArea.READ_LIMIT, "error.scan");
         boolean inspect = args.has("details") && args.get("details").getAsBoolean();
         require(!inspect || dx * dy * dz <= 256, "error.details");
-        Plan.checkPoint(x, y, z);
-        Plan.checkPoint(x + dx - 1, y + dy - 1, z + dz - 1);
+        area.check(x, y, z);
+        area.check(x + dx - 1, y + dy - 1, z + dz - 1);
         Map<String, Integer> palette = new LinkedHashMap<>();
         List<int[]> runs = new ArrayList<>();
         List<Map<String, Object>> details = new ArrayList<>();

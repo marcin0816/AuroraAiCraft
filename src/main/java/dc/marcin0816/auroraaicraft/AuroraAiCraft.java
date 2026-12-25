@@ -7,7 +7,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.GameRules;
+import org.bukkit.GameRule;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -50,6 +50,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     private Mailbox mailbox;
     private Messages messages;
     private final ReplyWait waiting = new ReplyWait();
+    private final FeedbackClaims claims = new FeedbackClaims();
     private boolean studioMode;
     private volatile boolean forward;
     private volatile Player designer;
@@ -67,12 +68,21 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         var config = getConfig();
         messages = new Messages(config.getString("language", "auto"));
         try {
+            if (!WorldSettings.enabled(config)) {
+                getLogger().info(messages.text("config.off"));
+                getServer().getPluginManager().disablePlugin(this);
+                return;
+            }
             installDefault("mcp.mjs", "0321571e561f8b5be6399f213797822463353155c3e3d96465880f747b788c83",
                     "cd25f44b172868f2641e05d69f29823378978b794dec3e0676b3a10f632e12b8",
                     "fe71e75e7de9e02b1e0249061dd93cc422baaeef9f56205735c05f94eb4c1f29",
                     "e97c022c9bdff3f936e74792d6d944e37aa51532879494f121246213a84b3c93",
                     "eded8f369eb7c13e50867e1ca06364b79ee85b2f58bacf8c850617a549f955d7",
-                    "e07c3660f188ffb8b95cc83cbbebf55fa2bd9f7cd268cf75d1d96ee338aa5840");
+                    "e07c3660f188ffb8b95cc83cbbebf55fa2bd9f7cd268cf75d1d96ee338aa5840",
+                    "832bcf6c559969d84f0939a7e132f874c96b53be21457682da339915bdac0ba6",
+                    "8bcee775c102b8be0817741105e7f968f97ef8465a3dd7c402bee0a2263e0be4");
+            installDefault("automation/feedback.js", "45ca8b790dbe1dfe610263ee0523884e8baf579dd53da3ecd58e81459026c4c2",
+                    "90fbe6484e17d828e20d4af4f02b32f9fc82a20a58d0deb1a6c13e93d4a65625");
             installDefault("plans/aurora.json", "ad12689573681b1ccf0694ab42fb84d6baed7bace8b699c864f0dd0363ee23e2");
             if (config.getString("owner-uuid", "").isBlank()) {
                 getLogger().info(messages.text("config.disabled"));
@@ -88,18 +98,18 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                 require(world != null && worlds.accepts(world.getName()), "config.world");
                 studio = studioFor(world);
             }
-            mailbox = new Mailbox(this, messages);
+            mailbox = new Mailbox(this, messages, worlds.limit());
         } catch (IllegalArgumentException | IOException e) {
             getLogger().severe(messages.text("config.check", e instanceof Messages.Problem ? messages.error(e) : e.getMessage()));
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
         if (studioMode) {
-            world.setGameRule(GameRules.ADVANCE_TIME, false);
-            world.setGameRule(GameRules.ADVANCE_WEATHER, false);
-            world.setGameRule(GameRules.SPAWN_MOBS, false);
-            world.setGameRule(GameRules.RANDOM_TICK_SPEED, 0);
-            world.setGameRule(GameRules.RESPAWN_RADIUS, 0);
+            world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
+            world.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
+            world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
+            world.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
+            world.setGameRule(GameRule.SPAWN_RADIUS, 0);
             world.setTime(2000);
             world.setStorm(false);
             world.setThundering(false);
@@ -125,7 +135,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
 
     private Studio studioFor(World w) {
         return studios.computeIfAbsent(w.getUID(), id -> new Studio(w, worlds.origin(w.getName()),
-                getConfig().getInt("blocks-per-tick", 12), messages, this::say, displaysFor(w)));
+                getConfig().getInt("blocks-per-tick", 12), messages, this::say, displaysFor(w), worlds.limit()));
     }
 
     private void loadDisplays(World w) {
@@ -410,7 +420,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         probe = UUID.randomUUID().toString();
         probeDeadline = System.currentTimeMillis() + 60_000;
         say(messages.text("doctor.sent"));
-        mailbox.probe(player.getName(), probe, context());
+        claims.doctor(mailbox.probe(player.getName(), probe, context()), revision);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -437,7 +447,11 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                     messages.select(command.substring(command.indexOf(' ') + 1), p.locale());
                     say(messages.text("chat.language"));
                 }
-                case "status" -> say(status());
+                case "status" -> {
+                    say(status());
+                    say(studio.areaInfo());
+                }
+                case "size", "area", "obszar", "rozmiar" -> say(studio.areaInfo());
                 case "doctor", "diagnostyka" -> doctor(p);
                 case "approve", "zatwierdź", "zatwierdz" -> {
                     require(preview != null && preview.current(target()), "preview.none");
@@ -488,6 +502,14 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                     }, this::say);
                 }
                 default -> {
+                    if (command.startsWith("size ") || command.startsWith("area ")
+                            || command.startsWith("obszar ") || command.startsWith("rozmiar ")) {
+                        studio.resize(command.substring(command.indexOf(' ') + 1).strip());
+                        revision++;
+                        finishWait();
+                        say(studio.areaInfo());
+                        break;
+                    }
                     require(text.length() <= 320, "chat.long");
                     require(System.currentTimeMillis() - lastNote >= 500, "chat.wait");
                     lastNote = System.currentTimeMillis();
@@ -497,7 +519,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                     beginWait();
                     // The listener may send a reply immediately. Publish the new revision first.
                     snapshot();
-                    mailbox.feedback(p.getName(), text, context());
+                    claims.build(mailbox.feedback(p.getName(), text, context()), revision);
                     say(messages.text(waiting.pending() ? "chat.sent" : "chat.saved", text));
                     if (studio.busy()) say(messages.text("chat.paused"));
                     return;
@@ -517,6 +539,10 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         require(designer != null && designer.isOnline() && owner.equals(designer.getUniqueId()), "error.offline");
         require(designer.getWorld() == world && worlds.accepts(world.getName()) && target().equals(request.target()),
                 "error.revision");
+        if (request.name().equals("claim")) {
+            return claims.claim(args.get("eventId").getAsString(), args.get("listener").getAsString(), revision,
+                    System.currentTimeMillis());
+        }
         if (request.name().equals("scan")) return studio.scan(args);
         if (request.name().equals("preview")) {
             var next = studio.preview(designer, request.target(), request.plan(),
@@ -544,7 +570,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
             case "holo" -> {
                 if (args.get("action").getAsString().equals("list"))
                     return Map.of("holograms", studio.labels());
-                studio.edit(Hologram.Edit.parse(args));
+                studio.edit(Hologram.Edit.parse(args, studio.area()));
             }
             case "say" -> {
                 String text = args.get("text").getAsString().strip();

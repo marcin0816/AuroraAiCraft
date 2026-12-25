@@ -9,11 +9,22 @@ import java.util.Set;
 
 import static dc.marcin0816.auroraaicraft.Plan.require;
 
-record WorldSettings(String world, Set<String> allowed, Origin fallback, Map<String, Origin> origins) {
+record WorldSettings(String world, Set<String> allowed, Origin fallback, Map<String, Origin> origins,
+                     BuildArea limit) {
     record Origin(int x, int y, int z) {
         List<Integer> coordinates() {
             return List.of(x, y, z);
         }
+    }
+
+    static boolean enabled(ConfigurationSection config) {
+        Object value = config.get("plugin", true);
+        if (value instanceof Boolean flag) return flag;
+        return switch (value.toString().strip().toLowerCase(java.util.Locale.ROOT)) {
+            case "on", "true" -> true;
+            case "off", "false" -> false;
+            default -> throw new Messages.Problem("config.switch");
+        };
     }
 
     static WorldSettings read(ConfigurationSection config) {
@@ -32,7 +43,11 @@ record WorldSettings(String world, Set<String> allowed, Origin fallback, Map<Str
             var xyz = (List<?>) value;
             origins.put(name, new Origin((int) xyz.get(0), (int) xyz.get(1), (int) xyz.get(2)));
         });
-        return new WorldSettings(world, Set.copyOf(config.getStringList("allowed-worlds")), fallback, Map.copyOf(origins));
+        // Bukkit attaches the bundled defaults even to an old config with no build-size.
+        var limit = config.contains("build-size", true)
+                ? BuildArea.parse(config.getString("build-size", "")) : BuildArea.LEGACY;
+        return new WorldSettings(world, Set.copyOf(config.getStringList("allowed-worlds")), fallback,
+                Map.copyOf(origins), limit);
     }
 
     boolean auto() {

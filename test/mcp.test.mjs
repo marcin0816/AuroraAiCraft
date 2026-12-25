@@ -37,6 +37,28 @@ function cli(root, ...params) {
     });
 }
 
+test('shortcuts resolve the local server root or a forced SSH alias without writing', t => {
+    const root = sandbox(t);
+    const dir = path.join(root,'plugins','AuroraAiCraft');
+    fs.mkdirSync(dir,{recursive:true});
+    fs.copyFileSync(source,path.join(dir,'mcp.mjs'));
+    fs.writeFileSync(path.join(dir,'config.yml'),'plugin: on');
+    const args = ['--install','--dry-run'];
+    const local = JSON.parse(cli(root,...args,'--local','--dir',root).stdout);
+    assert.deepEqual(local.profile,{mode:'local',dir:fs.realpathSync(dir)});
+    const remote = JSON.parse(cli(root,...args,'--ssh','builder','--dir','/srv/studio').stdout);
+    assert.equal(remote.profile.forced,true);
+    assert.equal(remote.profile.key,'config');
+    assert.deepEqual(remote.command.slice(-2),['builder','aurora-mcp']);
+    assert.ok(remote.command.includes('StrictHostKeyChecking=yes'));
+    assert.match(cli(root,'--help').stdout,/--ssh <alias>/);
+    for (const extra of [['--local'],['--host','other'],['--mode','local'],['--node','/bin/foo']])
+        assert.equal(cli(root,...args,'--ssh','test','--dir','/srv/studio',...extra).status,1);
+    for (const extra of [['--ssh'],['--loacl'],['--dir','one','--dir','two'],['--check']])
+        assert.equal(cli(root,...args,...extra).status,1);
+    assert.deepEqual(fs.readdirSync(root),['plugins']);
+});
+
 test('installer requires explicit choice among local servers and check never switches a saved profile', t => {
     const root = sandbox(t);
     const dirs = ['alpha', 'beta'].map(name => {
@@ -89,6 +111,7 @@ for (const mode of ['docker','podman','ssh']) {
 
 test('reconnect replays only newer chat events, preserving Polish text and coordinates', {timeout: 6000}, async t => {
     const root = sandbox(t);
+    live(root);
     const events = path.join(root, 'events');
     fs.mkdirSync(events);
     const previous = Date.now() - 3000;
@@ -191,7 +214,28 @@ test('guarded tools reject stale or absent guards and expose the same toolset in
             await client.call(tool.name,{guard:'boot:41'},true);
         }
     }
-    for (const name of ['doctor','holo','place','plan','preview','upload','say','scan','control']) assert.ok(names.has(name));
+    for (const name of ['claim','doctor','holo','place','plan','preview','upload','say','scan','control']) assert.ok(names.has(name));
+    assert.deepEqual(fs.readdirSync(path.join(root,'requests')),[]);
+});
+
+test('a stopped plugin has no live listener and accepts no work or replay', {timeout:6000}, async t => {
+    const root = sandbox(t);
+    const state = {...live(root),active:false,listener:true};
+    fs.writeFileSync(path.join(root,'state.json'),JSON.stringify(state));
+    const client = bridge(t,root);
+    const status = await client.call('status',{});
+    assert.equal(status.live,false);
+    assert.equal(status.listener,false);
+    assert.equal(status.watch,false);
+    const id = Date.now()-1500;
+    fs.writeFileSync(path.join(root,'events',`${id}.json`), JSON.stringify({text:'old'}));
+    assert.deepEqual(await client.call('notes',{}),[]);
+    client.send(2,'events/stream',{name:'feedback',cursor:String(id-1)});
+    assert.equal((await client.read()).method,'notifications/events/active');
+    assert.equal((await client.read()).method,'notifications/events/heartbeat');
+    assert.equal((await client.call('status',{})).watch,false);
+    for (const name of ['claim','check','place','say','upload'])
+        assert.match(await client.call(name,{guard:state.guard},true),/plugin: on/);
     assert.deepEqual(fs.readdirSync(path.join(root,'requests')),[]);
 });
 
@@ -229,7 +273,12 @@ test('OpenCode action compares live identity, handles probes, and filters supers
     const input = {now:Date.now(),event:{id,data}};
     const status = {...context,live:true};
     const run = (change={}, live=status, notes=[{id,...data}]) => code({...input,...change},{
-        spawnstudio:{status:async()=>live,notes:async()=>notes}
+        spawnstudio:{status:async()=>live,notes:async()=>notes,claim:async args=>{
+            assert.equal(args.guard,context.guard);
+            assert.equal(args.eventId,id);
+            assert.match(args.listener,/^watch_[a-z0-9]+$/);
+            return {accepted:true,duplicateListener:false};
+        }}
     });
     const ok = await run();
     assert.ok(ok.send.prompt.includes(context.guard));
@@ -242,4 +291,34 @@ test('OpenCode action compares live identity, handles probes, and filters supers
     const doctor = await run({event:{id,data:probe}},status,[{id,...probe}]);
     assert.match(doctor.send.prompt,/Diagnostic only/);
     assert.doesNotMatch(doctor.send.prompt,/interrupt:true/);
+});
+
+test('two projects receive one prompt and only the competing feedback action retires', async t => {
+    const context = live(sandbox(t));
+    const source = fs.readFileSync(new URL('../automation/feedback.js',import.meta.url),'utf8');
+    const code = new (Object.getPrototypeOf(async () => {}).constructor)('input','tools',source);
+    const id = String(Date.now());
+    const data = {kind:'build',player:context.player,text:'lampa',context};
+    const event = {id,data};
+    let winner;
+    const spawnstudio = {
+        status:async()=>({...context,live:true}),notes:async()=>[{id,...data}],
+        claim:async({listener})=>{
+            if (winner) return {accepted:false,duplicateListener:winner!==listener};
+            winner=listener;
+            return {accepted:true,duplicateListener:false};
+        }
+    };
+    const run = state=>code({event,now:+id,state},{spawnstudio});
+    const results = await Promise.all([run(null),run(null)]);
+    assert.equal(results.filter(r=>r.send).length,1);
+    assert.equal(results.filter(r=>r.done).length,1);
+    assert.ok(!results.find(r=>r.done).send);
+    const replay = await run({listener:winner});
+    assert.ok(!replay.done && !replay.send);
+    spawnstudio.claim = async()=>({accepted:false});
+    const stale = await run(null);
+    assert.ok(!stale.done && !stale.send);
+    spawnstudio.claim = async()=>{ throw Error('offline') };
+    await assert.rejects(run(null),/offline/);
 });

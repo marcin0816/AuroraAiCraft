@@ -43,13 +43,15 @@ final class Mailbox implements AutoCloseable {
     private final Path root;
     private final AuroraAiCraft plugin;
     private final Messages messages;
+    private final BuildArea limit;
     private final Gson gson = new Gson();
     private long lastEvent;
     private volatile Signal signal = new Signal("—", "—", 0, false);
 
-    Mailbox(AuroraAiCraft plugin, Messages messages) throws IOException {
+    Mailbox(AuroraAiCraft plugin, Messages messages, BuildArea limit) throws IOException {
         this.plugin = plugin;
         this.messages = messages;
+        this.limit = limit;
         root = plugin.getDataFolder().toPath();
         for (String name : new String[]{"events", "requests", "replies", "plans"})
             Files.createDirectories(root.resolve(name));
@@ -130,17 +132,18 @@ final class Mailbox implements AutoCloseable {
         return s.connected() && s.subscribed();
     }
 
-    void feedback(String player, String text, Map<String, Object> context) {
-        event(Map.of("kind", "build", "text", text, "player", player, "context", context));
+    long feedback(String player, String text, Map<String, Object> context) {
+        return event(Map.of("kind", "build", "text", text, "player", player, "context", context));
     }
 
-    void probe(String player, String nonce, Map<String, Object> context) {
-        event(Map.of("kind", "doctor", "text", "/ai doctor", "probe", nonce, "player", player, "context", context));
+    long probe(String player, String nonce, Map<String, Object> context) {
+        return event(Map.of("kind", "doctor", "text", "/ai doctor", "probe", nonce, "player", player, "context", context));
     }
 
-    private void event(Map<String, Object> data) {
+    private long event(Map<String, Object> data) {
         lastEvent = Math.max(lastEvent + 1, System.currentTimeMillis());
         publish("events/" + lastEvent + ".json", data);
+        return lastEvent;
     }
 
     private JsonObject read(Path file) throws IOException {
@@ -150,7 +153,7 @@ final class Mailbox implements AutoCloseable {
 
     private Plan plan(String name) throws IOException {
         require(name.matches("[a-z0-9_-]{1,48}"), "error.name");
-        return Plan.parse(read(root.resolve("plans").resolve(name + ".json")));
+        return Plan.parse(read(root.resolve("plans").resolve(name + ".json")), limit);
     }
 
     void loadDemo(Consumer<Plan> ready, Consumer<String> failed) {
@@ -158,6 +161,8 @@ final class Mailbox implements AutoCloseable {
             try {
                 Plan demo = plan("aurora");
                 sync(() -> ready.accept(demo));
+            } catch (Messages.Problem e) {
+                sync(() -> failed.accept(messages.error(e)));
             } catch (Exception e) {
                 sync(() -> failed.accept(messages.text("error.demo")));
             }
@@ -224,8 +229,8 @@ final class Mailbox implements AutoCloseable {
             BuildTarget target = name.equals("check") ? null : BuildTarget.parse(message.getAsJsonObject("target"));
             Plan plan = switch (name) {
                 case "plan" -> plan(args.get("name").getAsString());
-                case "preview" -> args.has("name") ? plan(args.get("name").getAsString()) : Plan.parse(args);
-                case "place" -> Plan.parse(args);
+                case "preview" -> args.has("name") ? plan(args.get("name").getAsString()) : Plan.parse(args, limit);
+                case "place" -> Plan.parse(args, limit);
                 default -> null;
             };
             request = new Request(name, args, plan, expires, target);

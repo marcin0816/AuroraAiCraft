@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.1](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.1) - 2026-12-26
+
+- One Java 21 JAR targets Paper 1.21.4–1.21.11 (Java 21) and Paper 26.x (Java 25).
+- `plugin: off` disables the plugin at startup. Existing configurations default to on. `/ai off` still controls chat forwarding only.
+- New installations use `build-size: 200`. Choose a square or a rectangle from 1 to 401 blocks per side. Existing configurations without the setting keep 257×257. `/ai size`, `/ai size 120x80` and `/ai size reset` (Polish: `/ai obszar`) apply per loaded world. The server validates edits, repairs, undo, holograms, scans and previews against the active area. MCP `status` reports `buildArea`.
+- `scan` and `preview` now fit one 200×200 layer (40,000 blocks). Plans retain the 150,000 block limit.
+- The bundled `automation/feedback.js` action claims current feedback and `/ai doctor` probes on Paper. Competing 1.3.1 watches stop automatically after a confirmed duplicate, preserving history. Replays on the same watch and diagnostic connections do not retire it.
+- `node mcp.mjs --help`, `--install --local --dir <server>` and `--install --ssh <alias> --dir <remote-plugin-directory>` simplify setup. Updated Polish and English guides cover regular SSH, restricted keys and private sockets.
+
+**Upgrade:** Back up the server and profile, replace the JAR, update standalone scripts and the saved OpenCode action, then reconnect and check both versions. Known unmodified bridge copies through 1.3.0 upgrade automatically when writable. Keep `config.yml`, `plans/`, server identity and feedback cursor. Pause any legacy watches that do not use `claim`.
+
+Verified with 66 Java tests and 13 Node tests, plus isolated player sessions on Paper 1.21.4, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.1. Paper 26.4.1 also covered two concurrent SSH connections, reconnect, 40,000-block scan and preview, world changes, guarded undo, uploads and restart.
+
 ## [1.3.0](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.0) - 2026-12-25
 
 ### Worlds and guarded actions

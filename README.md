@@ -3,15 +3,16 @@
 <h1 align="center">AuroraAiCraft</h1>
 
 <p align="center">
-  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.2.1/AuroraAiCraft-1.2.1.jar">Download AuroraAiCraft 1.2.1</a></strong> &nbsp;|&nbsp;
-  <a href="#live-chat">How to use</a> &nbsp;|&nbsp;
+  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.1/AuroraAiCraft-1.3.1.jar">Download JAR 1.3.1</a></strong> &nbsp;|&nbsp;
+  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.1/AuroraAiCraft-1.3.1.zip">ZIP package</a> &nbsp;|&nbsp;
+  <a href="#installation">How to use</a> &nbsp;|&nbsp;
   <a href="CHANGELOG.md">What's new</a> &nbsp;|&nbsp;
-  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.1.0">Previous release (1.1.0)</a>
+  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.2.1/AuroraAiCraft-1.2.1.jar">Older JAR (1.2.1)</a>
 </p>
 <p align="center">
   <a href="https://github.com/marcin0816/AuroraAiCraft/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/marcin0816/AuroraAiCraft?label=release&amp;color=038aba"></a>
-  <a href="#requirements"><img alt="Paper 26.4.1" src="https://img.shields.io/badge/Paper-26.4.1-0b859f"></a>
-  <a href="#requirements"><img alt="Bytecode: Java 25" src="https://img.shields.io/badge/Bytecode-Java_25-7065c2"></a>
+  <a href="#requirements"><img alt="Paper 1.21.4–26.x" src="https://img.shields.io/badge/Paper-1.21.4%20%E2%80%93%2026.x-0b859f"></a>
+  <a href="#requirements"><img alt="Bytecode: Java 21" src="https://img.shields.io/badge/Bytecode-Java_21-7065c2"></a>
   <a href="#requirements"><img alt="Node.js 22.22.1 / 24" src="https://img.shields.io/badge/Node.js-22.22.1%20%2F%2024-3c873a"></a>
   <a href="#requirements"><img alt="OpenCode V2" src="https://img.shields.io/badge/OpenCode-V2-6b57ff"></a>
   <a href="#license"><img alt="PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/License-PolyForm_NC-468b50"></a>
@@ -36,11 +37,11 @@
 
 ![A player types a prompt, the AI thinks, then builds Aurora](docs/demo-en.gif)
 
-The instructions below cover **1.3.0 from source**. The download above is [1.2.1, with its own setup instructions](https://github.com/marcin0816/AuroraAiCraft/blob/v1.2.1/README.md).
+For the server, install **JAR 1.3.1**. The ZIP package also includes `mcp.mjs`, `automation/feedback.js`, a sample configuration and setup guides in English and Polish. [Release notes and SHA-256 checksums](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.1).
 
 ## Requirements
 
-- **Paper 26.4.1** (Java Edition) and **Java 25**.
+- **Paper for Minecraft Java Edition**: **1.21.4–1.21.11** with Java **21**, or **26.x** with Java **25**. One JAR for both series. Tested with 1.21.4, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.1. The [Paper catalog](https://fill.papermc.io/v3/projects/paper) goes from 1.21 to 26.1; there is no 1.24.x series.
 - **Node.js 22.22.1 or 24** for `mcp.mjs`. No npm packages needed.
 - **OpenCode V2** with MCP support; live chat also needs MCP Events and automation support.
 - Additional server plugins: **none**. WorldEdit, RCON, extra ports and API keys are not required.
@@ -51,25 +52,69 @@ The plugin automatically selects Polish or English from the Minecraft client lan
 
 ## Installation
 
-1. Put `AuroraAiCraft-1.3.0.jar` directly in `plugins/`. Start Paper once to extract [`config.yml`](src/main/resources/config.yml), `mcp.mjs` and the [demo](src/main/resources/plans/aurora.json) to `plugins/AuroraAiCraft/`. A blank `owner-uuid` disables the plugin.
-2. Set the owner's UUID, restrict `allowed-worlds` to the test worlds you intend to use and set the surface **block** Y. Restart Paper. `world: auto` waits for the owner. A world name locks the studio to that world.
-3. Run the wizard on the OpenCode machine. For a local server, run this from its directory:
+1. Stop Paper, put `AuroraAiCraft-1.3.1.jar` in `plugins/` and start the server. Paper extracts [`config.yml`](src/main/resources/config.yml), `mcp.mjs`, `automation/feedback.js` and the [demo](src/main/resources/plans/aurora.json) to `plugins/AuroraAiCraft/`. A blank `owner-uuid` disables the plugin on first start. This is expected.
+2. Join with `online-mode=true`. Look up your player name in Paper's `usercache.json`. Stop the server and enter the corresponding UUID in `owner-uuid`. Set `world` to the name of a test world, or use `auto` with a restricted `allowed-worlds` list. Set `floor-y` to the Y of the ground **block**. See [studio settings](#studio-settings).
+3. Start Paper again. Look for `Studio ready` or `Pracownia gotowa` in the console. Try `/ai status` in game. Optional: `/ai start` builds the Aurora demo even without an assistant. Reserve X −27…27, Z −25…32 and Y −1…30 relative to the centre.
+4. Choose [local setup](#local-setup) or [SSH](#over-ssh). Run the following `node` commands **on the OpenCode machine**. Then enable [live chat](#live-chat).
+
+### Local setup
+
+From the server directory, using an account with access to Paper's files:
+
+```sh
+node plugins/AuroraAiCraft/mcp.mjs --install --local --dir .
+node plugins/AuroraAiCraft/mcp.mjs --check
+opencode mcp list
+```
+
+`--dir` accepts the server or plugin directory, including quoted paths such as `"D:\Games\Test server"`. Run `--install` by itself for the wizard, or `--help` to see the options.
+
+### Over SSH
+
+1. Check `node --version` on the server. The bridge needs read and write access to the same mailbox as Paper. If Paper runs as a `minecraft` service account, run Node as that account, for example via an existing service with a private Unix socket. Keep interactive login disabled for the service account.
+2. Copy `mcp.mjs` and `automation/feedback.js` from the same version into a permanent directory on the OpenCode computer. Keep the `automation` subdirectory. Use a source checkout or a file transfer account. An MCP-only key cannot run `scp`.
+3. Add an alias in `~/.ssh/config` (Windows: `%USERPROFILE%\.ssh\config`). Substitute your own values. Verify the host fingerprint with the administrator and add it to `known_hosts` before installing.
+
+   ```sshconfig
+   Host paper-nas
+       HostName nas.example.org
+       User studio
+       IdentityFile ~/.ssh/aurora-studio-ed25519
+       IdentitiesOnly yes
+   ```
+
+4. **Forced SSH command**: the alias must accept `aurora-mcp` and start the bridge for the specified directory. From the directory of your local copy:
 
    ```sh
-   node plugins/AuroraAiCraft/mcp.mjs --install
-   node plugins/AuroraAiCraft/mcp.mjs --check
+   node mcp.mjs --install --ssh paper-nas --dir /srv/paper/plugins/AuroraAiCraft
+   node mcp.mjs --check
    opencode mcp list
    ```
 
-   The wizard verifies the actual connection to Paper before saving the profile. For remote servers, copy `mcp.mjs` to a stable location on the OpenCode machine and see [connection profiles](#connection-profiles).
+   **Regular SSH** with shell and mailbox access: replace the first command with `node mcp.mjs --install --mode ssh --host paper-nas --dir /srv/paper/plugins/AuroraAiCraft --node /usr/bin/node`. Answer `no` to the forced command question. See [connection profiles](#connection-profiles).
 
-4. Join the configured world. `/ai start` builds the **Aurora** demo even without an assistant. Reserve room for it: X from −27 to 27, Z from −25 to 32, height from −1 to 30 relative to the centre. For live chat, start a listener in one OpenCode session.
+**Expected in both modes:** `--check` reports `live: true`, matching `bridge` and `plugin` versions (`1.3.1`) and the intended `serverId`. `opencode mcp list` shows `spawnstudio` connected. `listener: false` is normal before enabling live chat. With `world: auto`, coordinates appear when the owner joins. On failure check `plugin: on`, UUID, Paper logs, paths and permissions. Add `--dry-run` to preview installation without connecting or writing.
+
+<details>
+<summary>Setting up a dedicated MCP-only key on Linux</summary>
+
+On the OpenCode machine, generate a separate key with `ssh-keygen -t ed25519 -f ~/.ssh/aurora-studio-ed25519`. Choose a new name if the file exists. Load a passphrase-protected key into `ssh-agent`. Send only the `.pub` contents to the administrator.
+
+Example for an unprivileged SSH account `studio` that also runs Paper. The administrator appends **one line** to `~studio/.ssh/authorized_keys`, substituting the client IP address, paths, UUID from `server-id` and public key:
+
+```text
+from="192.0.2.10",restrict,command="/usr/bin/env STUDIO_DIR=/srv/paper/plugins/AuroraAiCraft /usr/bin/node /srv/paper/plugins/AuroraAiCraft/mcp.mjs --profile ssh --server-id SERVER_UUID" ssh-ed25519 PUBLIC_KEY
+```
+
+Use mode `0700` for `.ssh` and `0600` for `authorized_keys`. For a separate `minecraft` account with login disabled, keep the forced command on the SSH account, e.g. `command="/usr/bin/nc -U /run/aurora-mcp.sock"` for an existing private systemd socket. The service launching Node sets `STUDIO_DIR`, `--profile ssh` and `--server-id`. Restrict access to that socket and keep the service definition out of the SSH account's write access.
+
+</details>
 
 ### Upgrading
 
 1. Finish or cancel pending work, pause the existing automation, stop Paper and back up the worlds, JAR, plugin folder and separate SSH script. Keep only the new JAR in `plugins/`.
-2. Keep `config.yml` and `plans/`. A named world keeps its original coordinates and fixed mode. Switch to `auto` explicitly if desired. Paper refreshes known, unmodified `mcp.mjs` versions through 1.2.1. Merge any custom bridge changes manually.
-3. Update **every standalone copy** of `mcp.mjs`, including the one invoked by the NAS forced command. Preserve SSH restrictions. Start Paper. Run `--install` and `--check` with the new bridge, then reconnect `spawnstudio`. Both versions must be `1.3.0`.
+2. Keep `config.yml`, `plans/`, `server-id` and `feedback-cursor.json`. Existing settings are preserved. Missing keys mean `plugin: on` and a 257×257 area. Add `build-size: 200` for a permanent 200×200 limit. The plugin refreshes recognized, unmodified `mcp.mjs` versions through 1.3.0 on startup. Merge custom changes manually.
+3. Update **every standalone copy** of `mcp.mjs`, including the one invoked by the NAS forced command. Replace read-only files as an administrator, preserving ownership, group and SSH restrictions. Start Paper. Run `--install` and `--check` with the new bridge, then reconnect `spawnstudio`. Both versions must be `1.3.1`.
 4. Replace the old action in the same subscription using the template below. Resume it and run `/ai doctor`. On rollback, stop Paper and restore the matching JAR, scripts, profile and automation together.
 
 ### Live chat
@@ -77,6 +122,8 @@ The plugin automatically selects Polish or English from the Minecraft client lan
 In an OpenCode session with MCP Events and automation support, send:
 
 > Check `spawnstudio.status`. Use exactly one event automation for server `spawnstudio`, event `feedback`, with no expiration. Use the contents of [`automation/feedback.js`](automation/feedback.js) as the `code` action body, targeting this session. Update the existing action if present. Keep the last processed ID for this server. Remove any hardcoded world or origin filter.
+
+Version 1.3.1 requires the action with `claim`. Update or pause legacy actions stored in other OpenCode projects too. On the first shared, current event, Paper lets one watch handle it. A competing 1.3.1 watch automatically stops (`done: true`), keeping its history. A replay on the same watch, a stale message or `--check` leaves the active subscription running.
 
 `/ai doctor` reports the profile, server ID, both versions, world, origin, heartbeat age, listener and last reply. With a subscription it sends a single-use test to the assistant. Only a matching `doctor` response within 60 seconds confirms the round trip. The test leaves blocks, jobs and undo untouched. A connection can exist without an active listener. Heartbeats expire after 25 seconds.
 
@@ -96,6 +143,8 @@ After you send feedback, **“AI is thinking…”** appears above the hotbar wi
 | `/ai on` · `/ai off` | Toggles forwarding of ordinary player chat in this world. |
 | `/ai view` | In studio mode, enables creative flight and moves you above the project. |
 | `/ai start` · `/ai status` | Starts the demo or prints progress. |
+| `/ai size` · `/ai size 200` · `/ai size 120x80` | Shows bounds or chooses a square or rectangle for this world. |
+| `/ai size reset` | Restores the configured size. |
 | `/ai doctor` | Tests the connection, subscription and assistant response. |
 | `/ai approve` · `/ai reject` | Accepts or discards the current private preview. |
 | `/ai lang pl`, `/ai lang en`, `/ai lang auto` | Selects the plugin language. |
@@ -115,6 +164,8 @@ The assistant receives the message text, player name and UUID, world name and UU
 ## Studio settings
 
 ```yaml
+plugin: on            # off disables the entire plugin after restart
+build-size: 200       # 1–401 per side, e.g. 160x80
 language: auto         # auto | pl | en
 owner-uuid: ''        # UUID of one player on an online-mode server
 world: auto           # or a fixed world name
@@ -128,6 +179,10 @@ forward-chat: false   # only /ai by default
 studio-mode: false
 ```
 
+**Disable:** set `plugin: off` on the first line and restart Paper. Keep the JAR and plans in place. The plugin skips `/ai`, chat and task registration and does not process MCP requests. An external Node process may stay connected. Set `plugin: on` and restart Paper to re-enable it. `/ai off` only controls ordinary chat forwarding.
+
+**Area:** `build-size` sets both the initial size and the limit. `200` means −100…99 inclusive on X and Z. `160x80` means X −80…79 and Z −40…39. The owner can shrink or expand up to the limit while idle. `/ai size` changes invalidate an earlier preview and last until world unload or restart. If undo requires a larger area, use `/ai size reset`. The area restricts direct plugin edits; water, lava and fire follow game physics.
+
 `auto` checks the owner's actual world on join, world change and `/ai`. Each loaded world has its own origin, queue and six undo entries in memory. Leaving pauses construction and undo. Returning requires `/ai resume`. Unloading a world or restarting clears its queue and undo. `center-x`, `floor-y`, `center-z` apply unless overridden in `world-origins`. Old plans keep their relative coordinates.
 
 `studio-mode: true` only affects a fixed creative world: clear day, stopped time, weather, random ticks and natural mob spawning, with a viewpoint on first join. Auto mode ignores it. Use `online-mode=true`; offline tests require `127.0.0.1`. Keep `events/`, `server-id` and `feedback-cursor.json` private. When cloning a server, give the clone a fresh identity and empty mailbox before connecting it.
@@ -135,8 +190,8 @@ studio-mode: false
 ### Connection profiles
 
 ```sh
-node mcp.mjs --install --mode local --dir /srv/paper/plugins/AuroraAiCraft
-node mcp.mjs --install --mode ssh --host paper-nas --dir /srv/paper/plugins/AuroraAiCraft --node /usr/bin/node --script /opt/aurora/mcp.mjs --forced
+node mcp.mjs --install --local --dir /srv/paper
+node mcp.mjs --install --ssh paper-nas --dir /srv/paper/plugins/AuroraAiCraft
 node mcp.mjs --install --mode docker --container paper --dir /data/plugins/AuroraAiCraft
 node mcp.mjs --check
 ```
@@ -155,7 +210,7 @@ SSH uses an OpenSSH alias, `-T`, strict host verification, key-only batch mode, 
 
 Use top-level `holograms` alone or alongside `cells` or `sections`. MCP `holo` accepts `action: upsert` with the fields above, `list` or `remove` with `id`. IDs use 1–48 lowercase letters, digits, `_` or `-`. Each world and plan allows 64 labels; each label allows 1–8 plain text lines of up to 96 UTF-16 units. Coordinates are relative and may be fractional. Scale: 0.25–4; range: 1–128 blocks; billboard: `center`, `vertical`, `horizontal` or `fixed`. Colors: `#RRGGBB`, background: `#AARRGGBB`. Adventure renders text literally. Native `TextDisplay` entities use the world UUID and label ID; the world PDC restores them after restart or chunk reload. Repeating an identical upsert adds no undo entry. A mixed plan shares one undo step.
 
-`preview` accepts a saved `name` or inline `label` with `cells` and/or `holograms`. Only the owner sees the outline and temporary labels. It reports up to 32,768 block operations in loaded chunks, occupied count and the first 20 collisions. `suggest: true` proposes labels for individual enchanting tables and barrels. Only `/ai approve` builds the preview within 60 seconds. Check commands as a regular player before publishing a hint. Wool boundaries alone do not establish PvP protection.
+`preview` accepts a saved `name` or inline `label` with `cells` and/or `holograms`. Only the owner sees the outline and temporary labels. It reports up to 40,000 block operations in loaded chunks, occupied count and the first 20 collisions. `suggest: true` proposes labels for individual enchanting tables and barrels. Only `/ai approve` builds the preview within 60 seconds. Check commands as a regular player before publishing a hint. Wool boundaries alone do not establish PvP protection.
 
 `upload` takes a new plan `name`, UTF-8 `data` and byte `offset` (start at zero, then use the returned offset). Include lowercase SHA-256 of the entire file as `sha256` on the final chunk. Limit: 65,536 bytes per chunk, 2,048 chunks, 8,000,000 bytes total. Stay in the same connection and guard. A verified JSON file is published atomically in `plans/` on a filesystem supporting hard links. Existing plans are protected. Paper validates plan contents before `preview` or `plan`.
 
@@ -176,9 +231,9 @@ Save the following example as `plugins/AuroraAiCraft/plans/lighthouse.json`. Ask
 
 - `[x, y, z, "block"]` places one block. Adding `x2, y2, z2` fills the cuboid including both ends. `y=0` is `floor-y`; `y=1` is directly above the surface.
 - `labelEn` is optional. Without it, the stage name is the same in both languages.
-- Bounds: X/Z from −128 to 128, Y from −8 to 128 around the centre. Limits: 80 stages, 150,000 cells, 1024 block states, 8 MB per file. File names: 1–48 characters from `a-z`, `0-9`, `_`, `-`, plus `.json`.
+- Bounds: X/Z from `status.buildArea`, Y from −8 to 128 around the centre. Limits: 80 stages, 150,000 cells, 1024 block states, 8 MB per file. File names: 1–48 characters from `a-z`, `0-9`, `_`, `-`, plus `.json`.
 - `place` accepts `label` and `cells` directly. With `interrupt: true` it inserts a correction before the rest of a paused build. The project remains paused afterwards. `control` accepts `pause`, `resume`, `undo` or `cancel`.
-- `scan` reads up to 32,768 blocks. The result contains `palette` and `runs` as `[index, count]`. X changes first, then Z, then Y. `status` returns the actual `origin`, plus relative `position` and `target`.
+- `scan` reads up to 40,000 blocks (one 200×200 layer). Split larger reads into parts. The result contains `palette` and `runs` as `[index, count]`. X changes first, then Z, then Y. `status` returns the actual `origin`, plus relative `position` and `target`.
 
 ### Fences, mechanisms and items
 
@@ -211,8 +266,8 @@ mvn clean package
 node --test test/mcp.test.mjs
 ```
 
-Output: `target/AuroraAiCraft-1.3.0.jar`. All world operations run on the Paper main thread.
+Requires Maven and JDK 21 or newer. Output: `target/AuroraAiCraft-1.3.1.jar`. All world operations run on the Paper main thread.
 
 ## License
 
-AuroraAiCraft, including the 1.2.1 JAR, is available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can download it for free, use it, modify it and share it for noncommercial purposes. Selling the plugin or charging for access to it requires separate permission from the rights holder. When sharing a copy, include the [license terms](https://polyformproject.org/licenses/noncommercial/1.0.0) or their URL and any required notices.
+AuroraAiCraft is available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can download it for free, use it, modify it and share it for noncommercial purposes. Selling the plugin or charging for access to it requires separate permission from the rights holder. When sharing a copy, include the [license terms](https://polyformproject.org/licenses/noncommercial/1.0.0) or their URL and any required notices.

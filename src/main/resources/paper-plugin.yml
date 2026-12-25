@@ -3,5 +3,5 @@ version: '${version}'
 description: Local live building, owner feedback and MCP events for a Paper studio.
 authors: [marcin0816]
 main: dc.marcin0816.auroraaicraft.AuroraAiCraft
-api-version: '26.4'
+api-version: '1.21.4'
 load: POSTWORLD

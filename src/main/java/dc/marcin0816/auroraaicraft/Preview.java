@@ -32,11 +32,12 @@ final class Preview implements AutoCloseable {
         this.owner = owner;
         this.target = target;
         int blocks = source.size() - source.holograms().size();
-        require(blocks <= 32_768, "preview.large");
+        require(blocks <= BuildArea.READ_LIMIT, "preview.large");
         var ids = new HashSet<String>();
         saved.forEach(h -> ids.add(h.id()));
         source.holograms().forEach(e -> ids.add(e.id()));
-        int[] min = {129, 129, 129}, max = {-129, -129, -129};
+        int[] min = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
+        int[] max = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         for (var section : source.sections()) {
             for (var box : section.boxes()) {
                 var spec = palette.get(box.placement());
@@ -79,7 +80,7 @@ final class Preview implements AutoCloseable {
             case BARREL -> "pickup";
             default -> null;
         };
-        if (kind == null || box.x() == 128 || box.z() == 128 || box.y() > 125) return;
+        if (kind == null || box.y() > 125) return;
         String id = kind + "_" + box.x() + "_" + box.y() + "_" + box.z();
         if (ids.add(id)) suggestions.add(new Hologram(id, box.x() + .5, box.y() + 2.2, box.z() + .5,
                 List.of(messages.text("preview." + kind)), "#FFFFFF", 1, true, "#40000000", "center", 48));

@@ -53,7 +53,8 @@ class MessagesTest {
         var m = new Messages("pl");
         try (var in = getClass().getResourceAsStream("/plans/aurora.json")) {
             assertNotNull(in);
-            var demo = Plan.parse(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+            var demo = Plan.parse(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject(),
+                    BuildArea.LEGACY);
             var first = demo.sections().getFirst();
             assertTrue(first.title(m).contains("taras"));
             m.select("en", Locale.US);
@@ -62,13 +63,13 @@ class MessagesTest {
         }
         var custom = Plan.parse(JsonParser.parseString("""
             {"label":"Zamek","cells":[[1,2,3,"stone"]]}
-            """).getAsJsonObject());
+            """).getAsJsonObject(), BuildArea.LEGACY);
         assertEquals("Zamek", custom.sections().getFirst().title(m));
     }
 
     @Test
     void validationErrorsCanBeLocalizedAfterParsing() {
-        var error = assertThrows(Messages.Problem.class, () -> Plan.checkPoint(0, -9, 0));
+        var error = assertThrows(Messages.Problem.class, () -> BuildArea.LEGACY.check(0, -9, 0));
         assertTrue(new Messages("en").error(error).startsWith("Outside"));
         assertTrue(new Messages("pl").error(error).startsWith("Poza"));
     }
