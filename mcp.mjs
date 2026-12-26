@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {homedir} from 'node:os';
-import {spawn} from 'node:child_process';
+import {execFile, spawn} from 'node:child_process';
+import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {createHash, randomUUID} from 'node:crypto';
 import readline from 'node:readline';
@@ -131,6 +132,32 @@ function command(p) {
 
 // A forced command discards remote arguments, including --server-id. Check the
 // identity over this exact SSH connection before passing through any client data.
+// Local opt-in only. Never accept CLI paths or automation IDs from Paper.
+const recoveryPath = path.join(path.dirname(profilePath), 'feedback-recovery.json');
+async function recoverFeedback(id) {
+    const {cli, directory, automation, serverId, session} = read(recoveryPath);
+    if (!id || id !== serverId || !path.isAbsolute(cli) || !path.isAbsolute(directory) ||
+        !/^aut_[a-zA-Z0-9]+$/.test(automation) || !/^ses_[a-zA-Z0-9]+$/.test(session))
+        throw Error('Invalid feedback recovery profile');
+    const api = async (method, endpoint) => {
+        const {stdout} = await promisify(execFile)(cli, ['api', method,
+            `/api/${endpoint}?directory=${encodeURIComponent(directory)}`],
+            {cwd:directory, windowsHide:true, timeout:10000});
+        return JSON.parse(stdout).data;
+    };
+    const endpoint = `experimental/automation/${automation}`;
+    const a = await api('get', endpoint);
+    if (a.id !== automation || a.sessionID !== session || a.directory !== directory ||
+        a.trigger?.type !== 'event' || a.trigger.server !== 'spawnstudio' ||
+        a.trigger.event !== 'feedback' || a.action?.type !== 'code' || a.state?.serverId !== id ||
+        a.status !== 'paused' || a.lastOutcome !== 'failed' ||
+        !a.lastOutput?.includes('The MCP server was removed or disabled.')) return 'unchanged';
+    const servers = await api('get', 'mcp');
+    if (!servers.some(s => s.name === 'spawnstudio' && s.status?.status === 'connected')) return 'offline';
+    await api('post', endpoint + '/resume');
+    return 'resumed';
+}
+
 async function relay(id) {
     const p = read(profilePath);
     if (!id || p.serverId !== id || p.mode !== 'ssh' || !p.forced) throw Error('Check SSH profile / Sprawdź profil SSH');
@@ -155,6 +182,12 @@ async function relay(id) {
         input.close();
         child.stdout.pipe(process.stdout);
         process.stdin.pipe(child.stdin);
+        // Wait until OpenCode has finished discovery; never block MCP stdio.
+        if (fs.existsSync(recoveryPath)) {
+            const repair = setTimeout(() => recoverFeedback(id).catch(e =>
+                console.error('Feedback recovery failed:', e.code ?? e.name)), 5000);
+            child.once('close', () => clearTimeout(repair));
+        }
         process.on('exit', () => child.kill());
         return closed;
     } catch (e) {
@@ -305,6 +338,10 @@ if (['--install', '--check'].includes(args[0])) {
     process.exit(process.exitCode ?? 0);
 }
 
+if (args[0] === '--recover-feedback') {
+    console.log(await recoverFeedback(read(profilePath).serverId));
+    process.exit(0);
+}
 if (args[0] === '--relay') process.exit(await relay(args[1]));
 
 const root = explicitDir() ? path.resolve(explicitDir()) : configured(here) ? here : path.join(here, plugin);

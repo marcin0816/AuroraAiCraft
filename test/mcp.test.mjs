@@ -37,6 +37,41 @@ function cli(root, ...params) {
     });
 }
 
+test('resume pinned feedback only after MCP removal', t => {
+    const root = sandbox(t);
+    const dir = path.join(root,'auroraaicraft');
+    fs.mkdirSync(dir);
+    const p = {serverId:'server',cli:process.execPath,directory:root,automation:'aut_A',session:'ses_B'};
+    for (const name of ['spawnstudio','feedback-recovery'])
+        fs.writeFileSync(path.join(dir,name+'.json'),JSON.stringify(p));
+    fs.writeFileSync(path.join(root,'api'),`
+        const fs = require('node:fs');
+        const [method,url] = process.argv.slice(2);
+        const a = JSON.parse(fs.readFileSync('fixture'));
+        if (method === 'post') fs.writeFileSync('posted',url);
+        console.log(JSON.stringify({data:url.startsWith('/api/mcp?') ?
+            [{name:'spawnstudio',status:{status:a.connection}}] : a}));
+    `);
+    const run = changes => {
+        fs.writeFileSync(path.join(root,'fixture'),JSON.stringify({
+            id:'aut_A',sessionID:'ses_B',directory:root,connection:'connected',
+            trigger:{type:'event',server:'spawnstudio',event:'feedback'},action:{type:'code'},
+            state:{serverId:'server'},status:'paused',lastOutcome:'failed',
+            lastOutput:'The MCP server was removed or disabled.',...changes
+        }));
+        const result = cli(root,'--recover-feedback');
+        assert.equal(result.status,0,result.stderr);
+        return result.stdout.trim();
+    };
+    for (const change of [{status:'active'},{lastOutcome:'fired'},{lastOutput:'timeout'},
+        {state:{serverId:'other'}},{sessionID:'ses_other'}]) assert.equal(run(change),'unchanged');
+    assert.equal(run({connection:'disabled'}),'offline');
+    assert.ok(!fs.existsSync(path.join(root,'posted')));
+    assert.equal(run({}),'resumed');
+    assert.equal(fs.readFileSync(path.join(root,'posted'),'utf8'),
+        '/api/experimental/automation/aut_A/resume?directory='+encodeURIComponent(root));
+});
+
 test('shortcuts resolve the local server root or a forced SSH alias without writing', t => {
     const root = sandbox(t);
     const dir = path.join(root,'plugins','AuroraAiCraft');

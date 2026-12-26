@@ -119,6 +119,8 @@ Katalog `.ssh` powinien mieć tryb `0700`, plik `authorized_keys` `0600`. Przy o
 
 ### Czat na żywo
 
+Opcjonalna naprawa po ponownym połączeniu przez wymuszone SSH: obok lokalnego `spawnstudio.json` utwórz `feedback-recovery.json` z polami `cli` (pełna ścieżka do programu OpenCode), `directory` (katalog projektu), `automation` (ID automatyzacji), `session` (ID sesji) i `serverId`. Po 5 s od startu mostu skrypt sprawdza przez eksperymentalne API OpenCode, czy ten nasłuch został wstrzymany z błędem `The MCP server was removed or disabled.`. Wznawia go tylko przy połączonym `spawnstudio`. Ręczne wywołanie tej samej kontroli: `node mcp.mjs --recover-feedback`. Usunięcie pliku naprawy wyłącza tę funkcję.
+
 W sesji OpenCode z obsługą MCP Events i automatyzacji wyślij:
 
 > Sprawdź `spawnstudio.status`. Użyj dokładnie jednej automatyzacji zdarzeniowej dla serwera `spawnstudio` i zdarzenia `feedback`, bez terminu wygaśnięcia. Jako treść akcji `code` wstaw zawartość [`automation/feedback.js`](automation/feedback.js), kierując wynik do tej sesji. Jeśli automatyzacja istnieje, zaktualizuj jej akcję. Zachowaj ostatnie przetworzone ID dla tego serwera. Usuń każdy sztywny filtr świata lub środka.

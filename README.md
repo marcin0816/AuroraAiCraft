@@ -119,6 +119,8 @@ Use mode `0700` for `.ssh` and `0600` for `authorized_keys`. For a separate `min
 
 ### Live chat
 
+Optional forced SSH reconnect recovery: next to the local `spawnstudio.json`, create `feedback-recovery.json` with `cli` (absolute OpenCode executable path), `directory` (project directory), `automation` (automation ID), `session` (session ID) and `serverId`. Five seconds after relay startup, the relay checks OpenCode's experimental API and resumes this listener only if paused with `The MCP server was removed or disabled.` and `spawnstudio` is connected. Run `node mcp.mjs --recover-feedback` for the same check manually. Remove the recovery file to opt out.
+
 In an OpenCode session with MCP Events and automation support, send:
 
 > Check `spawnstudio.status`. Use exactly one event automation for server `spawnstudio`, event `feedback`, with no expiration. Use the contents of [`automation/feedback.js`](automation/feedback.js) as the `code` action body, targeting this session. Update the existing action if present. Keep the last processed ID for this server. Remove any hardcoded world or origin filter.
