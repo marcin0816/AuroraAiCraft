@@ -1,4 +1,6 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.feedback;
+
+import dc.marcin0816.auroraaicraft.i18n.Messages;
 
 import org.junit.jupiter.api.Test;
 

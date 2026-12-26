@@ -1,4 +1,8 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.i18n;
+
+import dc.marcin0816.auroraaicraft.feedback.ReplyWait;
+import dc.marcin0816.auroraaicraft.model.BuildArea;
+import dc.marcin0816.auroraaicraft.model.Plan;
 
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;

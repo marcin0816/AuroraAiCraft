@@ -3,8 +3,8 @@
 <h1 align="center">AuroraAiCraft</h1>
 
 <p align="center">
-  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.1/AuroraAiCraft-1.3.1.jar">Pobierz JAR 1.3.1</a></strong> &nbsp;|&nbsp;
-  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.1/AuroraAiCraft-1.3.1.zip">Pakiet ZIP</a> &nbsp;|&nbsp;
+  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.2/AuroraAiCraft-1.3.2.jar">Pobierz JAR 1.3.2</a></strong> &nbsp;|&nbsp;
+  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.2/AuroraAiCraft-1.3.2.zip">Pakiet ZIP</a> &nbsp;|&nbsp;
   <a href="#instalacja">Jak zacząć</a> &nbsp;|&nbsp;
   <a href="CHANGELOG.md">Co nowego</a> &nbsp;|&nbsp;
   <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.2.1/AuroraAiCraft-1.2.1.jar">Starszy JAR (1.2.1)</a>
@@ -37,7 +37,7 @@
 
 ![Gracz opisuje budowlę na czacie, a AI buduje Aurorę](docs/demo-pl.gif)
 
-Do instalacji na serwerze wystarczy **JAR 1.3.1**. Pakiet ZIP zawiera też `mcp.mjs`, `automation/feedback.js`, przykładową konfigurację i instrukcje po polsku i angielsku. [Opis wydania i sumy SHA-256](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.1).
+Do instalacji na serwerze wystarczy **JAR 1.3.2**. Pakiet ZIP zawiera też `mcp.mjs`, `automation/feedback.js`, przykładową konfigurację i instrukcje po polsku i angielsku. [Opis wydania i sumy SHA-256](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.2).
 
 ## Wymagania
 
@@ -52,7 +52,7 @@ Plugin automatycznie wybiera polski lub angielski na podstawie języka klienta M
 
 ## Instalacja
 
-1. Zatrzymaj Paper, włóż `AuroraAiCraft-1.3.1.jar` do `plugins/` i uruchom serwer. W `plugins/AuroraAiCraft/` pojawią się [`config.yml`](src/main/resources/config.yml), `mcp.mjs`, `automation/feedback.js` i [plan demonstracyjny](src/main/resources/plans/aurora.json). Przy pustym `owner-uuid` plugin się wyłączy. To normalne przy pierwszym starcie.
+1. Zatrzymaj Paper, włóż `AuroraAiCraft-1.3.2.jar` do `plugins/` i uruchom serwer. W `plugins/AuroraAiCraft/` pojawią się [`config.yml`](src/main/resources/config.yml), `mcp.mjs`, `automation/feedback.js` i [plan demonstracyjny](src/main/resources/plans/aurora.json). Przy pustym `owner-uuid` plugin się wyłączy. To normalne przy pierwszym starcie.
 2. Zaloguj się na serwer z `online-mode=true`. Odczytaj UUID swojego nicku z `usercache.json` w katalogu Paper. Po zatrzymaniu serwera wpisz go w `owner-uuid`. Ustaw `world` na nazwę świata testowego albo wybierz `auto` i ogranicz `allowed-worlds`. W `floor-y` podaj wysokość **bloku** gruntu. [Przykład konfiguracji](#ustawienia-pracowni).
 3. Uruchom Paper ponownie. W konsoli szukaj `Pracownia gotowa` lub `Studio ready`. W grze sprawdź `/ai status`. Opcjonalne `/ai start` buduje Aurorę także bez AI. Zostaw wolne X −27…27, Z −25…32, Y −1…30 względem środka.
 4. Wybierz [instalację lokalną](#lokalnie) albo [SSH](#przez-ssh). Polecenia `node` poniżej wykonaj **na komputerze z OpenCode**. Potem włącz [czat na żywo](#czat-na-żywo).
@@ -93,7 +93,7 @@ opencode mcp list
 
    **Zwykły SSH** z dostępem do powłoki i skrzynki: zamiast pierwszego polecenia użyj `node mcp.mjs --install --mode ssh --host paper-nas --dir /srv/paper/plugins/AuroraAiCraft --node /usr/bin/node`. W kreatorze wybierz `no` dla wymuszonej komendy. Szczegóły: [profile połączeń](#profile-połączeń).
 
-**Wynik dla obu trybów:** `--check` powinien zwrócić `live: true`, zgodne `bridge` i `plugin` (`1.3.1`) oraz poprawny `serverId`. `opencode mcp list` powinno pokazać połączony `spawnstudio`. `listener: false` jest normalne przed włączeniem czatu. Przy `world: auto` współrzędne pojawią się po wejściu właściciela. Przy błędzie sprawdź `plugin: on`, UUID, log Paper, ścieżkę i uprawnienia. `--dry-run` dodane do instalacji pokaże wybór bez zapisu i łączenia.
+**Wynik dla obu trybów:** `--check` powinien zwrócić `live: true`, zgodne `bridge` i `plugin` (`1.3.2`) oraz poprawny `serverId`. `opencode mcp list` powinno pokazać połączony `spawnstudio`. `listener: false` jest normalne przed włączeniem czatu. Przy `world: auto` współrzędne pojawią się po wejściu właściciela. Przy błędzie sprawdź `plugin: on`, UUID, log Paper, ścieżkę i uprawnienia. `--dry-run` dodane do instalacji pokaże wybór bez zapisu i łączenia.
 
 <details>
 <summary>Pierwsza konfiguracja klucza ograniczonego do MCP na Linuksie</summary>
@@ -113,8 +113,8 @@ Katalog `.ssh` powinien mieć tryb `0700`, plik `authorized_keys` `0600`. Przy o
 ### Aktualizacja
 
 1. Dokończ lub anuluj bieżące prace, wstrzymaj automatyzację, zatrzymaj Paper i zrób kopię światów, JAR-a, katalogu pluginu oraz osobnego skryptu SSH. W `plugins/` zostaw tylko nowy JAR.
-2. Zachowaj `config.yml`, `plans/`, `server-id` i `feedback-cursor.json`. Istniejące ustawienia pozostają bez zmian. Bez nowych kluczy obowiązują `plugin: on` oraz obszar 257×257. Aby wybrać 200×200 na stałe, dodaj `build-size: 200`. Przy starcie plugin aktualizuje rozpoznane, niezmienione kopie `mcp.mjs` do 1.3.0 włącznie. Własne zmiany scal ręcznie.
-3. Zaktualizuj **każdą samodzielną kopię** `mcp.mjs`, także tę wołaną przez wymuszoną komendę NAS. Pliki tylko do odczytu podmień z konta administracyjnego, zachowując właściciela, grupę i ograniczenia SSH. Uruchom Paper. Wykonaj `--install` i `--check` nowym mostem, a potem połącz `spawnstudio` ponownie. Obie wersje muszą być `1.3.1`.
+2. Zachowaj `config.yml`, `plans/`, `server-id` i `feedback-cursor.json`. Istniejące ustawienia pozostają bez zmian. Bez nowych kluczy obowiązują `plugin: on` oraz obszar 257×257. Aby wybrać 200×200 na stałe, dodaj `build-size: 200`. Przy starcie plugin aktualizuje rozpoznane, niezmienione kopie `mcp.mjs` do 1.3.1 włącznie. Własne zmiany scal ręcznie.
+3. Zaktualizuj **każdą samodzielną kopię** `mcp.mjs`, także tę wołaną przez wymuszoną komendę NAS. Pliki tylko do odczytu podmień z konta administracyjnego, zachowując właściciela, grupę i ograniczenia SSH. Uruchom Paper. Wykonaj `--install` i `--check` nowym mostem, a potem połącz `spawnstudio` ponownie. Obie wersje muszą być `1.3.2`.
 4. W tej samej subskrypcji zamień starą akcję na poniższy szablon. Wznów ją i uruchom `/ai doctor`. Przy cofaniu zatrzymaj Paper i przywróć pasujący zestaw: JAR, skrypty, profil i automatyzację.
 
 ### Czat na żywo
@@ -125,7 +125,7 @@ W sesji OpenCode z obsługą MCP Events i automatyzacji wyślij:
 
 > Sprawdź `spawnstudio.status`. Użyj dokładnie jednej automatyzacji zdarzeniowej dla serwera `spawnstudio` i zdarzenia `feedback`, bez terminu wygaśnięcia. Jako treść akcji `code` wstaw zawartość [`automation/feedback.js`](automation/feedback.js), kierując wynik do tej sesji. Jeśli automatyzacja istnieje, zaktualizuj jej akcję. Zachowaj ostatnie przetworzone ID dla tego serwera. Usuń każdy sztywny filtr świata lub środka.
 
-Wersja 1.3.1 wymaga akcji z `claim`. Podmień również stare akcje zapisane w OpenCode lub wstrzymaj je w innych projektach. Przy pierwszym wspólnym, aktualnym zdarzeniu Paper przyznaje obsługę jednemu nasłuchowi. Drugi nasłuch 1.3.1 automatycznie kończy pracę (`done: true`), a historia zostaje. Powtórka tego samego nasłuchu, stara wiadomość i `--check` nie wyłączają działającej subskrypcji.
+Wersja 1.3.2 wymaga akcji z `claim`. Podmień również stare akcje zapisane w OpenCode lub wstrzymaj je w innych projektach. Przy pierwszym wspólnym, aktualnym zdarzeniu Paper przyznaje obsługę jednemu nasłuchowi. Drugi nasłuch 1.3.2 automatycznie kończy pracę (`done: true`), a historia zostaje. Powtórka tego samego nasłuchu, stara wiadomość i `--check` nie wyłączają działającej subskrypcji.
 
 `/ai doctor` podaje profil, identyfikator serwera, obie wersje, świat, środek, wiek sygnału, nasłuch i wiek ostatniej odpowiedzi. Przy aktywnej subskrypcji wysyła jednorazowy test do asystenta. Dopasowana odpowiedź `doctor` w ciągu 60 s potwierdza drogę w obie strony. Test nie zmienia bloków, zadań ani cofania. Połączenie MCP może istnieć bez aktywnego nasłuchu. Sygnały wygasają po 25 s.
 
@@ -268,7 +268,7 @@ mvn clean package
 node --test test/mcp.test.mjs
 ```
 
-Wymagane: Maven i JDK 21 lub nowszy. Wynik: `target/AuroraAiCraft-1.3.1.jar`. Wszystkie operacje świata działają na głównym wątku Paper.
+Wymagane: Maven i JDK 21 lub nowszy. Wynik: `target/AuroraAiCraft-1.3.2.jar`. Wszystkie operacje świata działają na głównym wątku Paper.
 
 ## Licencja
 

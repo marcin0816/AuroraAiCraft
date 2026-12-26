@@ -1,4 +1,7 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.build;
+
+import dc.marcin0816.auroraaicraft.i18n.Messages;
+import dc.marcin0816.auroraaicraft.model.Plan;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -21,7 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import static dc.marcin0816.auroraaicraft.Plan.require;
+import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
 /** Validated on the Paper thread before the first block of a plan is written. */
 record BlockSpec(BlockData data, boolean tile, Map<Integer, ItemStack> items, EntityType mob) {

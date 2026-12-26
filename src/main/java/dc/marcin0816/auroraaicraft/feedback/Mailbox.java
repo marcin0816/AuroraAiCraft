@@ -1,9 +1,15 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.feedback;
+
+import dc.marcin0816.auroraaicraft.i18n.Messages;
+import dc.marcin0816.auroraaicraft.model.BuildArea;
+import dc.marcin0816.auroraaicraft.model.BuildTarget;
+import dc.marcin0816.auroraaicraft.model.Plan;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
@@ -17,22 +23,23 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
-import static dc.marcin0816.auroraaicraft.Plan.require;
+import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
 /**
  * Private file mailbox: no remote console, HTTP listener or player-controlled file paths.
  */
-final class Mailbox implements AutoCloseable {
-    record Request(String name, JsonObject args, Plan plan, long expires, BuildTarget target) {
+public final class Mailbox implements AutoCloseable {
+    public record Request(String name, JsonObject args, Plan plan, long expires, BuildTarget target) {
     }
 
-    record Signal(String profile, String version, long time, boolean subscribed) {
-        long age() {
+    public record Signal(String profile, String version, long time, boolean subscribed) {
+        public long age() {
             return time == 0 ? -1 : Math.max(0, System.currentTimeMillis() - time) / 1000;
         }
 
-        boolean connected() {
+        public boolean connected() {
             return time != 0 && age() < 25;
         }
     }
@@ -41,15 +48,18 @@ final class Mailbox implements AutoCloseable {
     private final String serverId;
     private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
     private final Path root;
-    private final AuroraAiCraft plugin;
+    private final Plugin plugin;
+    private final Function<Request, Map<String, Object>> execute;
     private final Messages messages;
     private final BuildArea limit;
     private final Gson gson = new Gson();
     private long lastEvent;
     private volatile Signal signal = new Signal("—", "—", 0, false);
 
-    Mailbox(AuroraAiCraft plugin, Messages messages, BuildArea limit) throws IOException {
+    public Mailbox(Plugin plugin, Messages messages, BuildArea limit,
+                   Function<Request, Map<String, Object>> execute) throws IOException {
         this.plugin = plugin;
+        this.execute = execute;
         this.messages = messages;
         this.limit = limit;
         root = plugin.getDataFolder().toPath();
@@ -68,9 +78,9 @@ final class Mailbox implements AutoCloseable {
         io.scheduleWithFixedDelay(this::receive, 0, 150, TimeUnit.MILLISECONDS);
     }
 
-    String serverId() { return serverId; }
-    String boot() { return boot; }
-    Signal signal() { return signal; }
+    public String serverId() { return serverId; }
+    public String boot() { return boot; }
+    public Signal signal() { return signal; }
 
     static void write(Path target, String json) throws IOException {
         Path temp = Files.createTempFile(target.getParent(), ".new-", ".tmp");
@@ -114,7 +124,7 @@ final class Mailbox implements AutoCloseable {
         });
     }
 
-    void state(Map<String, Object> info, boolean active) {
+    public void state(Map<String, Object> info, boolean active) {
         info.put("active", active);
         info.put("serverId", serverId);
         info.put("boot", boot);
@@ -127,16 +137,16 @@ final class Mailbox implements AutoCloseable {
         publish("state.json", info);
     }
 
-    boolean listening() {
+    public boolean listening() {
         Signal s = signal;
         return s.connected() && s.subscribed();
     }
 
-    long feedback(String player, String text, Map<String, Object> context) {
+    public long feedback(String player, String text, Map<String, Object> context) {
         return event(Map.of("kind", "build", "text", text, "player", player, "context", context));
     }
 
-    long probe(String player, String nonce, Map<String, Object> context) {
+    public long probe(String player, String nonce, Map<String, Object> context) {
         return event(Map.of("kind", "doctor", "text", "/ai doctor", "probe", nonce, "player", player, "context", context));
     }
 
@@ -156,7 +166,7 @@ final class Mailbox implements AutoCloseable {
         return Plan.parse(read(root.resolve("plans").resolve(name + ".json")), limit);
     }
 
-    void loadDemo(Consumer<Plan> ready, Consumer<String> failed) {
+    public void loadDemo(Consumer<Plan> ready, Consumer<String> failed) {
         io.execute(() -> {
             try {
                 Plan demo = plan("aurora");
@@ -243,7 +253,7 @@ final class Mailbox implements AutoCloseable {
         // A request must be consumed successfully before it can modify the world.
         sync(() -> {
             try {
-                publish(reply, plugin.execute(request));
+                publish(reply, execute.apply(request));
             } catch (RuntimeException e) {
                 publish(reply, error(e));
             }

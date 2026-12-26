@@ -3,8 +3,8 @@
 <h1 align="center">AuroraAiCraft</h1>
 
 <p align="center">
-  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.1/AuroraAiCraft-1.3.1.jar">Download JAR 1.3.1</a></strong> &nbsp;|&nbsp;
-  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.1/AuroraAiCraft-1.3.1.zip">ZIP package</a> &nbsp;|&nbsp;
+  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.2/AuroraAiCraft-1.3.2.jar">Download JAR 1.3.2</a></strong> &nbsp;|&nbsp;
+  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.2/AuroraAiCraft-1.3.2.zip">ZIP package</a> &nbsp;|&nbsp;
   <a href="#installation">How to use</a> &nbsp;|&nbsp;
   <a href="CHANGELOG.md">What's new</a> &nbsp;|&nbsp;
   <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.2.1/AuroraAiCraft-1.2.1.jar">Older JAR (1.2.1)</a>
@@ -37,7 +37,7 @@
 
 ![A player types a prompt, the AI thinks, then builds Aurora](docs/demo-en.gif)
 
-For the server, install **JAR 1.3.1**. The ZIP package also includes `mcp.mjs`, `automation/feedback.js`, a sample configuration and setup guides in English and Polish. [Release notes and SHA-256 checksums](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.1).
+For the server, install **JAR 1.3.2**. The ZIP package also includes `mcp.mjs`, `automation/feedback.js`, a sample configuration and setup guides in English and Polish. [Release notes and SHA-256 checksums](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.2).
 
 ## Requirements
 
@@ -52,7 +52,7 @@ The plugin automatically selects Polish or English from the Minecraft client lan
 
 ## Installation
 
-1. Stop Paper, put `AuroraAiCraft-1.3.1.jar` in `plugins/` and start the server. Paper extracts [`config.yml`](src/main/resources/config.yml), `mcp.mjs`, `automation/feedback.js` and the [demo](src/main/resources/plans/aurora.json) to `plugins/AuroraAiCraft/`. A blank `owner-uuid` disables the plugin on first start. This is expected.
+1. Stop Paper, put `AuroraAiCraft-1.3.2.jar` in `plugins/` and start the server. Paper extracts [`config.yml`](src/main/resources/config.yml), `mcp.mjs`, `automation/feedback.js` and the [demo](src/main/resources/plans/aurora.json) to `plugins/AuroraAiCraft/`. A blank `owner-uuid` disables the plugin on first start. This is expected.
 2. Join with `online-mode=true`. Look up your player name in Paper's `usercache.json`. Stop the server and enter the corresponding UUID in `owner-uuid`. Set `world` to the name of a test world, or use `auto` with a restricted `allowed-worlds` list. Set `floor-y` to the Y of the ground **block**. See [studio settings](#studio-settings).
 3. Start Paper again. Look for `Studio ready` or `Pracownia gotowa` in the console. Try `/ai status` in game. Optional: `/ai start` builds the Aurora demo even without an assistant. Reserve X −27…27, Z −25…32 and Y −1…30 relative to the centre.
 4. Choose [local setup](#local-setup) or [SSH](#over-ssh). Run the following `node` commands **on the OpenCode machine**. Then enable [live chat](#live-chat).
@@ -93,7 +93,7 @@ opencode mcp list
 
    **Regular SSH** with shell and mailbox access: replace the first command with `node mcp.mjs --install --mode ssh --host paper-nas --dir /srv/paper/plugins/AuroraAiCraft --node /usr/bin/node`. Answer `no` to the forced command question. See [connection profiles](#connection-profiles).
 
-**Expected in both modes:** `--check` reports `live: true`, matching `bridge` and `plugin` versions (`1.3.1`) and the intended `serverId`. `opencode mcp list` shows `spawnstudio` connected. `listener: false` is normal before enabling live chat. With `world: auto`, coordinates appear when the owner joins. On failure check `plugin: on`, UUID, Paper logs, paths and permissions. Add `--dry-run` to preview installation without connecting or writing.
+**Expected in both modes:** `--check` reports `live: true`, matching `bridge` and `plugin` versions (`1.3.2`) and the intended `serverId`. `opencode mcp list` shows `spawnstudio` connected. `listener: false` is normal before enabling live chat. With `world: auto`, coordinates appear when the owner joins. On failure check `plugin: on`, UUID, Paper logs, paths and permissions. Add `--dry-run` to preview installation without connecting or writing.
 
 <details>
 <summary>Setting up a dedicated MCP-only key on Linux</summary>
@@ -113,8 +113,8 @@ Use mode `0700` for `.ssh` and `0600` for `authorized_keys`. For a separate `min
 ### Upgrading
 
 1. Finish or cancel pending work, pause the existing automation, stop Paper and back up the worlds, JAR, plugin folder and separate SSH script. Keep only the new JAR in `plugins/`.
-2. Keep `config.yml`, `plans/`, `server-id` and `feedback-cursor.json`. Existing settings are preserved. Missing keys mean `plugin: on` and a 257×257 area. Add `build-size: 200` for a permanent 200×200 limit. The plugin refreshes recognized, unmodified `mcp.mjs` versions through 1.3.0 on startup. Merge custom changes manually.
-3. Update **every standalone copy** of `mcp.mjs`, including the one invoked by the NAS forced command. Replace read-only files as an administrator, preserving ownership, group and SSH restrictions. Start Paper. Run `--install` and `--check` with the new bridge, then reconnect `spawnstudio`. Both versions must be `1.3.1`.
+2. Keep `config.yml`, `plans/`, `server-id` and `feedback-cursor.json`. Existing settings are preserved. Missing keys mean `plugin: on` and a 257×257 area. Add `build-size: 200` for a permanent 200×200 limit. The plugin refreshes recognized, unmodified `mcp.mjs` versions through 1.3.1 on startup. Merge custom changes manually.
+3. Update **every standalone copy** of `mcp.mjs`, including the one invoked by the NAS forced command. Replace read-only files as an administrator, preserving ownership, group and SSH restrictions. Start Paper. Run `--install` and `--check` with the new bridge, then reconnect `spawnstudio`. Both versions must be `1.3.2`.
 4. Replace the old action in the same subscription using the template below. Resume it and run `/ai doctor`. On rollback, stop Paper and restore the matching JAR, scripts, profile and automation together.
 
 ### Live chat
@@ -125,7 +125,7 @@ In an OpenCode session with MCP Events and automation support, send:
 
 > Check `spawnstudio.status`. Use exactly one event automation for server `spawnstudio`, event `feedback`, with no expiration. Use the contents of [`automation/feedback.js`](automation/feedback.js) as the `code` action body, targeting this session. Update the existing action if present. Keep the last processed ID for this server. Remove any hardcoded world or origin filter.
 
-Version 1.3.1 requires the action with `claim`. Update or pause legacy actions stored in other OpenCode projects too. On the first shared, current event, Paper lets one watch handle it. A competing 1.3.1 watch automatically stops (`done: true`), keeping its history. A replay on the same watch, a stale message or `--check` leaves the active subscription running.
+Version 1.3.2 requires the action with `claim`. Update or pause legacy actions stored in other OpenCode projects too. On the first shared, current event, Paper lets one watch handle it. A competing 1.3.2 watch automatically stops (`done: true`), keeping its history. A replay on the same watch, a stale message or `--check` leaves the active subscription running.
 
 `/ai doctor` reports the profile, server ID, both versions, world, origin, heartbeat age, listener and last reply. With a subscription it sends a single-use test to the assistant. Only a matching `doctor` response within 60 seconds confirms the round trip. The test leaves blocks, jobs and undo untouched. A connection can exist without an active listener. Heartbeats expire after 25 seconds.
 
@@ -268,7 +268,7 @@ mvn clean package
 node --test test/mcp.test.mjs
 ```
 
-Requires Maven and JDK 21 or newer. Output: `target/AuroraAiCraft-1.3.1.jar`. All world operations run on the Paper main thread.
+Requires Maven and JDK 21 or newer. Output: `target/AuroraAiCraft-1.3.2.jar`. All world operations run on the Paper main thread.
 
 ## License
 

@@ -1,4 +1,8 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.build;
+
+import dc.marcin0816.auroraaicraft.config.WorldSettings;
+import dc.marcin0816.auroraaicraft.model.BuildArea;
+import dc.marcin0816.auroraaicraft.model.Hologram;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParser;
@@ -22,14 +26,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-import static dc.marcin0816.auroraaicraft.Plan.require;
+import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
 /**
  * World PDC is the durable index, including unloaded chunks. TextDisplays are transient views:
  * a reloaded entity must match the current view or it is discarded.
  * All calls (including chunk lifecycle callbacks) run on the Paper thread.
  */
-final class Holograms {
+public final class Holograms {
     private static final Gson GSON = new Gson();
     private static final NamespacedKey ID = new NamespacedKey("auroraaicraft", "hologram");
     private static final NamespacedKey WORLD = new NamespacedKey("auroraaicraft", "world");
@@ -39,7 +43,7 @@ final class Holograms {
     private final WorldSettings.Origin origin;
     private final NamespacedKey index;
 
-    Holograms(World world, WorldSettings.Origin origin) {
+    public Holograms(World world, WorldSettings.Origin origin) {
         this.world = world;
         this.origin = origin;
         index = new NamespacedKey("auroraaicraft", "holograms/" + world.getUID());
@@ -59,7 +63,7 @@ final class Holograms {
         return List.copyOf(labels.values());
     }
 
-    boolean empty() {
+    public boolean empty() {
         return labels.isEmpty();
     }
 
@@ -106,11 +110,11 @@ final class Holograms {
         return new Location(world, origin.x() + h.x(), origin.y() + h.y(), origin.z() + h.z());
     }
 
-    void refresh() {
+    public void refresh() {
         labels.values().forEach(this::render);
     }
 
-    void chunk(int x, int z, boolean loaded) {
+    public void chunk(int x, int z, boolean loaded) {
         boolean checked = false;
         for (var h : labels.values()) {
             Location pos = at(h);
@@ -127,7 +131,7 @@ final class Holograms {
         }
     }
 
-    void reconcile(TextDisplay label) {
+    public void reconcile(TextDisplay label) {
         String id = label.getPersistentDataContainer().get(ID, PersistentDataType.STRING);
         if (id == null || !owns(label, id)) return;
         var target = labels.get(id);
@@ -141,7 +145,7 @@ final class Holograms {
         }
     }
 
-    void close() {
+    public void close() {
         labels.keySet().forEach(this::hide);
     }
 

@@ -1,4 +1,4 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.model;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -7,17 +7,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import static dc.marcin0816.auroraaicraft.Plan.require;
+import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
 /** JSON validation is independent of the Bukkit thread and of the current player's locale. */
-record Hologram(String id, double x, double y, double z, List<String> lines, String color, double scale,
+public record Hologram(String id, double x, double y, double z, List<String> lines, String color, double scale,
                 boolean shadow, String background, String billboard, double range) {
-    static final int LIMIT = 64;
+    public static final int LIMIT = 64;
     private static final Set<String> FIELDS = Set.of("action", "id", "x", "y", "z", "lines", "color", "scale",
             "shadow", "background", "billboard", "range");
 
-    record Edit(String id, Hologram value) {
-        static Edit parse(JsonObject input, BuildArea area) {
+    public record Edit(String id, Hologram value) {
+        public static Edit parse(JsonObject input, BuildArea area) {
             String id = string(input, "id", "");
             require(id.matches("[a-z0-9_-]{1,48}"), "holo.id");
             String action = string(input, "action", "upsert");

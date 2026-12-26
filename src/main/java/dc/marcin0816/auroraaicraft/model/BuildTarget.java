@@ -1,16 +1,16 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.model;
 
 import com.google.gson.JsonObject;
 
 import java.util.List;
 import java.util.Map;
 
-import static dc.marcin0816.auroraaicraft.Plan.require;
+import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
 /** Snapshot at feedback/status time. The server independently checks it on the tick of execution. */
-record BuildTarget(String serverId, String boot, long revision, String player, String playerUuid,
+public record BuildTarget(String serverId, String boot, long revision, String player, String playerUuid,
                    String worldUuid, List<Integer> origin) {
-    static BuildTarget parse(JsonObject json) {
+    public static BuildTarget parse(JsonObject json) {
         require(json != null && json.has("origin") && json.get("origin").isJsonArray(), "error.revision");
         var xyz = json.getAsJsonArray("origin");
         require(xyz.size() == 3, "error.revision");
@@ -20,7 +20,7 @@ record BuildTarget(String serverId, String boot, long revision, String player, S
                 List.of(Plan.number(xyz.get(0)), Plan.number(xyz.get(1)), Plan.number(xyz.get(2))));
     }
 
-    void describe(Map<String, Object> state) {
+    public void describe(Map<String, Object> state) {
         state.put("serverId", serverId);
         state.put("boot", boot);
         state.put("revision", revision);

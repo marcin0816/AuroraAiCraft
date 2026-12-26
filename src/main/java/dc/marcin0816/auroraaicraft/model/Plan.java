@@ -1,4 +1,6 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.model;
+
+import dc.marcin0816.auroraaicraft.i18n.Messages;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -13,30 +15,30 @@ import java.util.regex.Pattern;
 /**
  * Coordinates are relative to the configured centre and the top block of the ground.
  */
-record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms, int size) {
+public record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms, int size) {
     static final int LIMIT = 150_000;
     private static final Pattern ID = Pattern.compile("(?:minecraft:)?[a-z0-9_]{1,80}");
-    static final Placement RECONNECT = new Placement("reconnect", List.of(), null);
+    public static final Placement RECONNECT = new Placement("reconnect", List.of(), null);
 
-    record Section(String label, String labelEn, List<Box> boxes) {
-        String title(Messages messages) {
+    public record Section(String label, String labelEn, List<Box> boxes) {
+        public String title(Messages messages) {
             return messages.language().equals("en") ? labelEn : label;
         }
     }
 
-    record Stack(int slot, String item, int count) {
+    public record Stack(int slot, String item, int count) {
     }
 
-    record Placement(String block, List<Stack> items, String mob) {
+    public record Placement(String block, List<Stack> items, String mob) {
     }
 
-    record Box(int x, int y, int z, int dx, int dy, int dz, Placement placement) {
-        int volume() {
+    public record Box(int x, int y, int z, int dx, int dy, int dz, Placement placement) {
+        public int volume() {
             return dx * dy * dz;
         }
     }
 
-    static Plan reconnect(String label, int x, int y, int z, BuildArea area) {
+    public static Plan reconnect(String label, int x, int y, int z, BuildArea area) {
         area.check(x, y, z);
         int left = Math.max(area.minX(), x - 8), bottom = Math.max(-8, y - 5), north = Math.max(area.minZ(), z - 8);
         Box box = new Box(left, bottom, north, Math.min(area.maxX(), x + 8) - left + 1,
@@ -44,7 +46,7 @@ record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms,
         return new Plan(label, List.of(new Section(label, label, List.of(box))), List.of(), box.volume());
     }
 
-    static Plan parse(JsonObject input, BuildArea area) {
+    public static Plan parse(JsonObject input, BuildArea area) {
         String title = label(input, "label");
         List<Hologram.Edit> holograms = new ArrayList<>();
         if (input.has("holograms")) {
@@ -126,7 +128,7 @@ record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms,
         return value.getAsString().replace("minecraft:", "");
     }
 
-    static int number(JsonElement n) {
+    public static int number(JsonElement n) {
         require(n != null && n.isJsonPrimitive() && n.getAsJsonPrimitive().isNumber(), "plan.integer");
         try {
             return n.getAsBigDecimal().intValueExact();
@@ -143,7 +145,7 @@ record Plan(String label, List<Section> sections, List<Hologram.Edit> holograms,
         return label;
     }
 
-    static void require(boolean valid, String key, Object... args) {
+    public static void require(boolean valid, String key, Object... args) {
         if (!valid) throw new Messages.Problem(key, args);
     }
 }

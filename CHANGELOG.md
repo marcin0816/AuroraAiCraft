@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.2](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.2) - 2026-12-26
+
+- Group Java classes and tests by responsibility: build, config, feedback, i18n and model. The Paper entry point is unchanged.
+- Optional forced SSH reconnect recovery resumes the configured OpenCode feedback listener after MCP removal or disablement. See the live chat section in the README for `feedback-recovery.json` and `--recover-feedback`. `/ai doctor` remains diagnostic.
+- Keep saved 1.3.1 SSH relays working during upgrades. Back up your installation, replace the JAR, update standalone `mcp.mjs` copies and rerun `--install` and `--check`. Keep existing configuration, plans and server identity.
+
 ## [1.3.1](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.1) - 2026-12-26
 
 - One Java 21 JAR targets Paper 1.21.4–1.21.11 (Java 21) and Paper 26.x (Java 25).

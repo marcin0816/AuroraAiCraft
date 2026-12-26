@@ -1,4 +1,11 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.build;
+
+import dc.marcin0816.auroraaicraft.config.WorldSettings;
+import dc.marcin0816.auroraaicraft.i18n.Messages;
+import dc.marcin0816.auroraaicraft.model.BuildArea;
+import dc.marcin0816.auroraaicraft.model.BuildTarget;
+import dc.marcin0816.auroraaicraft.model.Hologram;
+import dc.marcin0816.auroraaicraft.model.Plan;
 
 import com.google.gson.JsonObject;
 import org.bukkit.Location;
@@ -12,12 +19,12 @@ import org.bukkit.entity.Player;
 import java.util.*;
 import java.util.function.Consumer;
 
-import static dc.marcin0816.auroraaicraft.Plan.require;
+import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
 /**
  * All world access, including undo, stays on the Paper thread.
  */
-final class Studio {
+public final class Studio {
     private final World world;
     private final int cx, floor, cz, speed;
     private final Consumer<String> announce;
@@ -138,7 +145,7 @@ final class Studio {
         }
     }
 
-    Studio(World world, WorldSettings.Origin origin, int speed, Messages messages, Consumer<String> announce,
+    public Studio(World world, WorldSettings.Origin origin, int speed, Messages messages, Consumer<String> announce,
            Holograms holograms, BuildArea limit) {
         int cx = origin.x(), floor = origin.y(), cz = origin.z();
         require(floor >= world.getMinHeight() + 8 && floor < world.getMaxHeight() - 128, "config.floor");
@@ -158,7 +165,7 @@ final class Studio {
         this.announce = announce;
     }
 
-    WorldSettings.Origin origin() {
+    public WorldSettings.Origin origin() {
         return origin;
     }
 
@@ -169,37 +176,37 @@ final class Studio {
         return journal;
     }
 
-    List<Hologram> labels() {
+    public List<Hologram> labels() {
         return holograms.list();
     }
 
-    BuildArea area() { return area; }
+    public BuildArea area() { return area; }
 
-    String areaInfo() {
+    public String areaInfo() {
         return messages.text("area.status", area, area.minX(), area.maxX(), area.minZ(), area.maxZ(), limit);
     }
 
-    void resize(String size) {
+    public void resize(String size) {
         require(!busy(), "chat.busy");
         var next = size.equals("reset") ? limit : BuildArea.parse(size);
         require(limit.covers(next), "area.limit", limit);
         area = next;
     }
 
-    Preview preview(Player player, BuildTarget target, Plan plan, boolean suggest) {
+    public Preview preview(Player player, BuildTarget target, Plan plan, boolean suggest) {
         require(!busy(), "chat.busy");
         Run checked = new Run(plan, null);
         return new Preview(player, target, plan, checked.palette, labels(), suggest, messages);
     }
 
-    void edit(Hologram.Edit edit) {
+    public void edit(Hologram.Edit edit) {
         require(!busy(), "chat.busy");
         holograms.validate(List.of(edit), area);
         Change change = holograms.apply(edit);
         if (change != null) newJournal().changes().push(change);
     }
 
-    Location lookout() {
+    public Location lookout() {
         return new Location(world, cx + 0.5, floor + 23.5, cz + 42.5, 180, 25);
     }
 
@@ -211,25 +218,25 @@ final class Studio {
         return List.of(l.getBlockX() - cx, l.getBlockY() - floor, l.getBlockZ() - cz);
     }
 
-    boolean busy() {
+    public boolean busy() {
         return undo != null || !jobs.isEmpty();
     }
 
-    boolean running() {
+    public boolean running() {
         return busy() && !paused;
     }
 
-    void pause() {
+    public void pause() {
         if (busy()) paused = true;
     }
 
-    void reconnect(Player player) {
+    public void reconnect(Player player) {
         Location pos = player.getLocation();
         start(Plan.reconnect(messages.text("build.reconnect"), pos.getBlockX() - cx, pos.getBlockY() - floor,
                 pos.getBlockZ() - cz, area), false, false);
     }
 
-    void start(Plan plan, boolean replace, boolean interrupt) {
+    public void start(Plan plan, boolean replace, boolean interrupt) {
         require(undo == null, "undo.wait");
         require(jobs.isEmpty() || replace || (interrupt && paused && jobs.size() == 1), "build.busy");
         Run run = new Run(plan, history.peek()); // Validate the entire palette before replacing a pending plan.
@@ -239,7 +246,7 @@ final class Studio {
         announce.accept(messages.text("build.start", plan.label(), plan.size()));
     }
 
-    void control(String action) {
+    public void control(String action) {
         switch (action) {
             case "pause" -> {
                 pause();
@@ -280,7 +287,7 @@ final class Studio {
         }
     }
 
-    void tick(boolean awaitingReply) {
+    public void tick(boolean awaitingReply) {
         if (!running()) return;
         long deadline = System.nanoTime() + 3_000_000;
         int budget = undo == null ? speed : Math.max(100, speed);
@@ -311,7 +318,7 @@ final class Studio {
         }
     }
 
-    String progress() {
+    public String progress() {
         if (!busy()) return messages.text("status.ready");
         String prefix = paused ? messages.text("status.paused") + " • " : "";
         if (undo != null) return prefix + messages.text("status.undo", undo.size());
@@ -321,7 +328,7 @@ final class Studio {
         return prefix + title + " • " + (run.done * 100 / run.plan.size()) + "%";
     }
 
-    Map<String, Object> context(Player p) {
+    public Map<String, Object> context(Player p) {
         Map<String, Object> state = new LinkedHashMap<>();
         state.put("world", world.getName());
         state.put("language", messages.language());
@@ -345,7 +352,7 @@ final class Studio {
         return state;
     }
 
-    Map<String, Object> scan(JsonObject args) {
+    public Map<String, Object> scan(JsonObject args) {
         int x = Plan.number(args.get("x")), y = Plan.number(args.get("y")), z = Plan.number(args.get("z"));
         int dx = Plan.number(args.get("dx")), dy = Plan.number(args.get("dy")), dz = Plan.number(args.get("dz"));
         require(dx > 0 && dx <= area.width() && dy > 0 && dy <= 137 && dz > 0 && dz <= area.depth()

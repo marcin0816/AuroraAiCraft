@@ -1,4 +1,6 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.model;
+
+import dc.marcin0816.auroraaicraft.i18n.Messages;
 
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;

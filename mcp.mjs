@@ -11,7 +11,7 @@ import readline from 'node:readline';
 const entry = fileURLToPath(import.meta.url);
 const here = path.dirname(entry);
 const windows = process.platform === 'win32';
-const version = '1.3.1';
+const version = '1.3.2';
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const json = (file, value) => {
     const tmp = file + '.' + randomUUID() + '.tmp';
@@ -174,8 +174,9 @@ async function relay(id) {
         const {value} = await input[Symbol.asyncIterator]().next();
         const meta = value && JSON.parse(value).result?._meta;
         const bridge = meta?.['io.modelcontextprotocol/serverInfo']?.version;
-        // Keep a saved 1.3.0 relay working until both sides of a staged upgrade are installed.
-        const compatible = bridge === version || (!p.bridgeVersion && bridge === '1.3.0');
+        // Keep saved relays working during a staged upgrade.
+        const compatible = bridge === version || (p.bridgeVersion === '1.3.1' && bridge === '1.3.1') ||
+            (!p.bridgeVersion && bridge === '1.3.0');
         if (meta?.['auroraaicraft/serverId'] !== id || !compatible ||
             meta['auroraaicraft/dir'] !== path.posix.resolve(p.dir))
             throw Error('Wrong server or bridge / Inny serwer lub most');

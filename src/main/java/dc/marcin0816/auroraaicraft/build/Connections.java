@@ -1,4 +1,4 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.build;
 
 import org.bukkit.Material;
 import org.bukkit.Tag;

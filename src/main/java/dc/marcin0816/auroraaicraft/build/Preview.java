@@ -1,4 +1,10 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.build;
+
+import dc.marcin0816.auroraaicraft.i18n.Messages;
+import dc.marcin0816.auroraaicraft.model.BuildArea;
+import dc.marcin0816.auroraaicraft.model.BuildTarget;
+import dc.marcin0816.auroraaicraft.model.Hologram;
+import dc.marcin0816.auroraaicraft.model.Plan;
 
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -13,10 +19,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static dc.marcin0816.auroraaicraft.Plan.require;
+import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
 /** Short-lived preview of one validated plan. Never writes blocks, the world index or undo history. */
-final class Preview implements AutoCloseable {
+public final class Preview implements AutoCloseable {
     private final Player owner;
     private final BuildTarget target;
     private final Plan plan;
@@ -107,7 +113,7 @@ final class Preview implements AutoCloseable {
         }
     }
 
-    Map<String, Object> show(Plugin plugin, Messages messages) {
+    public Map<String, Object> show(Plugin plugin, Messages messages) {
         for (var edit : plan.holograms()) {
             Hologram h = edit.value();
             if (h == null) continue;
@@ -127,15 +133,15 @@ final class Preview implements AutoCloseable {
                 "collisions", collisions, "suggestions", suggestions);
     }
 
-    void draw() {
+    public void draw() {
         outline.forEach(loc -> owner.spawnParticle(Particle.END_ROD, loc, 1, 0, 0, 0, 0));
     }
 
-    boolean current(BuildTarget live) {
+    public boolean current(BuildTarget live) {
         return System.nanoTime() < deadline && target.equals(live);
     }
 
-    Plan plan() { return plan; }
+    public Plan plan() { return plan; }
 
     @Override
     public void close() {

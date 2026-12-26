@@ -1,4 +1,9 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.config;
+
+import dc.marcin0816.auroraaicraft.i18n.Messages;
+import dc.marcin0816.auroraaicraft.model.BuildArea;
+import dc.marcin0816.auroraaicraft.model.BuildTarget;
+import dc.marcin0816.auroraaicraft.model.Plan;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;

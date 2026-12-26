@@ -1,4 +1,7 @@
-package dc.marcin0816.auroraaicraft;
+package dc.marcin0816.auroraaicraft.config;
+
+import dc.marcin0816.auroraaicraft.i18n.Messages;
+import dc.marcin0816.auroraaicraft.model.BuildArea;
 
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -7,17 +10,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static dc.marcin0816.auroraaicraft.Plan.require;
+import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
-record WorldSettings(String world, Set<String> allowed, Origin fallback, Map<String, Origin> origins,
+public record WorldSettings(String world, Set<String> allowed, Origin fallback, Map<String, Origin> origins,
                      BuildArea limit) {
-    record Origin(int x, int y, int z) {
-        List<Integer> coordinates() {
+    public record Origin(int x, int y, int z) {
+        public List<Integer> coordinates() {
             return List.of(x, y, z);
         }
     }
 
-    static boolean enabled(ConfigurationSection config) {
+    public static boolean enabled(ConfigurationSection config) {
         Object value = config.get("plugin", true);
         if (value instanceof Boolean flag) return flag;
         return switch (value.toString().strip().toLowerCase(java.util.Locale.ROOT)) {
@@ -27,7 +30,7 @@ record WorldSettings(String world, Set<String> allowed, Origin fallback, Map<Str
         };
     }
 
-    static WorldSettings read(ConfigurationSection config) {
+    public static WorldSettings read(ConfigurationSection config) {
         String world = config.getString("world", "auto").strip();
         require(!world.isBlank(), "config.world");
         Object names = config.get("allowed-worlds", List.of());
@@ -50,15 +53,15 @@ record WorldSettings(String world, Set<String> allowed, Origin fallback, Map<Str
                 Map.copyOf(origins), limit);
     }
 
-    boolean auto() {
+    public boolean auto() {
         return world.equalsIgnoreCase("auto");
     }
 
-    boolean accepts(String name) {
+    public boolean accepts(String name) {
         return (auto() || world.equals(name)) && (allowed.isEmpty() || allowed.contains(name));
     }
 
-    Origin origin(String name) {
+    public Origin origin(String name) {
         return origins.getOrDefault(name, fallback);
     }
 }

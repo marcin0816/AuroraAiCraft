@@ -1,5 +1,16 @@
 package dc.marcin0816.auroraaicraft;
 
+import dc.marcin0816.auroraaicraft.build.Holograms;
+import dc.marcin0816.auroraaicraft.build.Preview;
+import dc.marcin0816.auroraaicraft.build.Studio;
+import dc.marcin0816.auroraaicraft.config.WorldSettings;
+import dc.marcin0816.auroraaicraft.feedback.FeedbackClaims;
+import dc.marcin0816.auroraaicraft.feedback.Mailbox;
+import dc.marcin0816.auroraaicraft.feedback.ReplyWait;
+import dc.marcin0816.auroraaicraft.i18n.Messages;
+import dc.marcin0816.auroraaicraft.model.BuildTarget;
+import dc.marcin0816.auroraaicraft.model.Hologram;
+
 import com.google.gson.JsonObject;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
@@ -37,7 +48,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static dc.marcin0816.auroraaicraft.Plan.require;
+import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
 public final class AuroraAiCraft extends JavaPlugin implements Listener {
     private UUID owner;
@@ -80,7 +91,8 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                     "eded8f369eb7c13e50867e1ca06364b79ee85b2f58bacf8c850617a549f955d7",
                     "e07c3660f188ffb8b95cc83cbbebf55fa2bd9f7cd268cf75d1d96ee338aa5840",
                     "832bcf6c559969d84f0939a7e132f874c96b53be21457682da339915bdac0ba6",
-                    "8bcee775c102b8be0817741105e7f968f97ef8465a3dd7c402bee0a2263e0be4");
+                    "8bcee775c102b8be0817741105e7f968f97ef8465a3dd7c402bee0a2263e0be4",
+                    "9c5e536e23673ffef20dea75f14e9931a8307ef63a29f9755e25dce5c059d8fb");
             installDefault("automation/feedback.js", "45ca8b790dbe1dfe610263ee0523884e8baf579dd53da3ecd58e81459026c4c2",
                     "90fbe6484e17d828e20d4af4f02b32f9fc82a20a58d0deb1a6c13e93d4a65625");
             installDefault("plans/aurora.json", "ad12689573681b1ccf0694ab42fb84d6baed7bace8b699c864f0dd0363ee23e2");
@@ -98,7 +110,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                 require(world != null && worlds.accepts(world.getName()), "config.world");
                 studio = studioFor(world);
             }
-            mailbox = new Mailbox(this, messages, worlds.limit());
+            mailbox = new Mailbox(this, messages, worlds.limit(), this::execute);
         } catch (IllegalArgumentException | IOException e) {
             getLogger().severe(messages.text("config.check", e instanceof Messages.Problem ? messages.error(e) : e.getMessage()));
             getServer().getPluginManager().disablePlugin(this);
@@ -531,7 +543,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         snapshot();
     }
 
-    Map<String, Object> execute(Mailbox.Request request) {
+    private Map<String, Object> execute(Mailbox.Request request) {
         require(request.expires() > System.currentTimeMillis(), "error.expired");
         if (request.name().equals("check"))
             return Map.of("boot", mailbox.boot(), "serverId", mailbox.serverId(), "pluginVersion", getPluginMeta().getVersion());
