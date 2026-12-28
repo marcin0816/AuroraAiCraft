@@ -4,17 +4,32 @@ import dc.marcin0816.auroraaicraft.i18n.Messages;
 
 import java.util.concurrent.TimeUnit;
 
-/** A single chat reply can span several builds. Only the gaps between them are timed. */
+/** Tracks a chat reply. Only sustained silence or a sustained lost listener ends the wait. */
 public final class ReplyWait {
+    static final long SILENCE_LIMIT_NANOS = TimeUnit.MINUTES.toNanos(10);
+    static final long LOST_GRACE_NANOS = TimeUnit.SECONDS.toNanos(60);
+
     private enum Phase { IDLE, THINKING, BUILDING, FOLLOW_UP }
 
     private Phase phase = Phase.IDLE;
     private long startNanos;
+    private long activityNanos;
+    private long lostSinceNanos = -1;
 
     public void begin(long now, boolean running) {
-        if (pending()) return; // An interim message doesn't restart the counter.
-        phase = running ? Phase.BUILDING : Phase.THINKING;
-        startNanos = now;
+        if (!pending()) {
+            phase = running ? Phase.BUILDING : Phase.THINKING;
+            startNanos = now;
+        }
+        pulse(now);
+    }
+
+    /** Any confirmed AI activity keeps the wait alive without resetting the displayed elapsed time. */
+    public void pulse(long now) {
+        if (!pending()) return;
+        activityNanos = now;
+        lostSinceNanos = -1;
+        if (phase == Phase.FOLLOW_UP) phase = Phase.THINKING;
     }
 
     public void buildStarted() {
@@ -25,10 +40,13 @@ public final class ReplyWait {
         if (phase != Phase.BUILDING) return;
         phase = Phase.FOLLOW_UP;
         startNanos = now;
+        activityNanos = now;
+        lostSinceNanos = -1;
     }
 
     public void finish() {
         phase = Phase.IDLE;
+        lostSinceNanos = -1;
     }
 
     public boolean pending() {
@@ -49,8 +67,13 @@ public final class ReplyWait {
 
     public String expiration(long now, boolean listening) {
         if (!pending()) return null;
-        if (!listening) return "wait.lost";
-        return thinking() && seconds(now) >= 300 ? "wait.timeout" : null;
+        if (listening) {
+            lostSinceNanos = -1;
+            return now - activityNanos >= SILENCE_LIMIT_NANOS ? "wait.timeout" : null;
+        }
+        if (lostSinceNanos < 0) lostSinceNanos = now;
+        if (now - lostSinceNanos >= LOST_GRACE_NANOS) return "wait.lost";
+        return now - activityNanos >= SILENCE_LIMIT_NANOS ? "wait.timeout" : null;
     }
 
     public String display(long now, Messages messages) {

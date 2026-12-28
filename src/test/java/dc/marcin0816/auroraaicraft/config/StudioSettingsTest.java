@@ -45,6 +45,24 @@ class StudioSettingsTest {
     }
 
     @Test
+    void networkOfflineModeRequiresExplicitAuthMeEvenForLegacyConfigs() throws Exception {
+        var config = new YamlConfiguration();
+        assertFalse(WorldSettings.requireAuthMe(config, true, ""));
+        assertFalse(WorldSettings.requireAuthMe(config, false, "127.0.0.1"));
+        for (String bind : List.of("", "0.0.0.0", "192.168.0.5")) {
+            assertThrows(Messages.Problem.class, () -> WorldSettings.requireAuthMe(config, false, bind));
+        }
+        config.loadFromString("require-authme: true");
+        assertTrue(WorldSettings.requireAuthMe(config, false, ""));
+        assertTrue(WorldSettings.requireAuthMe(config, false, "127.0.0.1"));
+        assertTrue(WorldSettings.requireAuthMe(config, true, ""));
+        config.loadFromString("require-authme: false");
+        assertThrows(Messages.Problem.class, () -> WorldSettings.requireAuthMe(config, false, ""));
+        config.loadFromString("require-authme: typo");
+        assertThrows(Messages.Problem.class, () -> WorldSettings.requireAuthMe(config, true, ""));
+    }
+
+    @Test
     void switchAcceptsYamlBooleansAndQuotedValuesAndRejectsMistakes() throws Exception {
         var config = new YamlConfiguration();
         assertTrue(WorldSettings.enabled(config));

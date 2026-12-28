@@ -3,6 +3,8 @@ package dc.marcin0816.auroraaicraft;
 import dc.marcin0816.auroraaicraft.build.Holograms;
 import dc.marcin0816.auroraaicraft.build.Preview;
 import dc.marcin0816.auroraaicraft.build.Studio;
+import dc.marcin0816.auroraaicraft.build.Timelapse;
+import dc.marcin0816.auroraaicraft.build.Timeline;
 import dc.marcin0816.auroraaicraft.config.WorldSettings;
 import dc.marcin0816.auroraaicraft.feedback.FeedbackClaims;
 import dc.marcin0816.auroraaicraft.feedback.Mailbox;
@@ -42,16 +44,19 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.HashMap;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import static dc.marcin0816.auroraaicraft.model.Plan.require;
 
 public final class AuroraAiCraft extends JavaPlugin implements Listener {
     private UUID owner;
+    private Predicate<Player> loggedIn = player -> true;
     private World world;
     private Studio studio;
     private WorldSettings worlds;
@@ -63,6 +68,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     private final ReplyWait waiting = new ReplyWait();
     private final FeedbackClaims claims = new FeedbackClaims();
     private boolean studioMode;
+    private boolean timelapseEnabled = true;
     private volatile boolean forward;
     private volatile Player designer;
     private int clock;
@@ -92,9 +98,11 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                     "e07c3660f188ffb8b95cc83cbbebf55fa2bd9f7cd268cf75d1d96ee338aa5840",
                     "832bcf6c559969d84f0939a7e132f874c96b53be21457682da339915bdac0ba6",
                     "8bcee775c102b8be0817741105e7f968f97ef8465a3dd7c402bee0a2263e0be4",
-                    "9c5e536e23673ffef20dea75f14e9931a8307ef63a29f9755e25dce5c059d8fb");
+                    "9c5e536e23673ffef20dea75f14e9931a8307ef63a29f9755e25dce5c059d8fb",
+                    "2acfb3e05d0d3a98db69113df0aa71824c35daab75a9d9ef3003a8bd624f1fed");
             installDefault("automation/feedback.js", "45ca8b790dbe1dfe610263ee0523884e8baf579dd53da3ecd58e81459026c4c2",
-                    "90fbe6484e17d828e20d4af4f02b32f9fc82a20a58d0deb1a6c13e93d4a65625");
+                    "90fbe6484e17d828e20d4af4f02b32f9fc82a20a58d0deb1a6c13e93d4a65625",
+                    "e07d8fd4460e1bfa08400f33819471d29991f0fdf8bd75c93409569d9cdb7481");
             installDefault("plans/aurora.json", "ad12689573681b1ccf0694ab42fb84d6baed7bace8b699c864f0dd0363ee23e2");
             if (config.getString("owner-uuid", "").isBlank()) {
                 getLogger().info(messages.text("config.disabled"));
@@ -102,8 +110,18 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                 return;
             }
             owner = UUID.fromString(config.getString("owner-uuid", ""));
-            require(Bukkit.getOnlineMode() || "127.0.0.1".equals(getServer().getIp()), "config.online");
+            if (WorldSettings.requireAuthMe(config, Bukkit.getOnlineMode(), getServer().getIp())) {
+                var authMe = getServer().getPluginManager().getPlugin("AuthMe");
+                require(authMe != null && authMe.isEnabled(), "config.authme");
+                try {
+                    loggedIn = new AuthMeLogin(this, authMe, owner, this::enter, this::exit);
+                } catch (LinkageError e) {
+                    throw new Messages.Problem("config.authme");
+                }
+                getLogger().info(messages.text("config.authmeReady"));
+            }
             worlds = WorldSettings.read(config);
+            timelapseEnabled = config.getBoolean("timelapse", true);
             studioMode = !worlds.auto() && config.getBoolean("studio-mode", false);
             if (!worlds.auto()) {
                 world = Bukkit.getWorld(worlds.world());
@@ -129,7 +147,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(this, this);
         for (World loaded : Bukkit.getWorlds()) loadDisplays(loaded);
         registerCommand("ai", messages.text("config.command"), (source, args) -> {
-            if (!(source.getSender() instanceof Player p) || !p.getUniqueId().equals(owner)) return;
+            if (!(source.getSender() instanceof Player p) || !authorized(p)) return;
             enter(p);
             if (p == designer) handle(p, String.join(" ", args));
             else p.sendMessage(Component.text(messages.text("chat.denied"), NamedTextColor.RED));
@@ -147,7 +165,8 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
 
     private Studio studioFor(World w) {
         return studios.computeIfAbsent(w.getUID(), id -> new Studio(w, worlds.origin(w.getName()),
-                getConfig().getInt("blocks-per-tick", 12), messages, this::say, displaysFor(w), worlds.limit()));
+                getConfig().getInt("blocks-per-tick", 12), messages, this::say, displaysFor(w), worlds.limit(),
+                new Timelapse(this, w, worlds.origin(w.getName()), messages, this::say, timelapseEnabled)));
     }
 
     private void loadDisplays(World w) {
@@ -167,7 +186,8 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
             world = null;
             studio = null;
         }
-        studios.remove(w.getUID());
+        Studio removed = studios.remove(w.getUID());
+        if (removed != null) removed.timelapse().close();
         var labels = displays.remove(w.getUID());
         if (labels != null) labels.close();
     }
@@ -216,6 +236,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         clearPreview();
+        studios.values().forEach(s -> s.timelapse().close());
         displays.values().forEach(Holograms::close);
         if (mailbox != null) {
             mailbox.state(new LinkedHashMap<>(), false);
@@ -265,7 +286,12 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
     }
 
     private void beginWait() {
-        if (!mailbox.listening()) return;
+        beginWait(false);
+    }
+
+    private void beginWait(boolean fromBridge) {
+        // An MCP say(thinking=true) already proves the bridge is delivering messages.
+        if (!fromBridge && !mailbox.listening()) return;
         waiting.begin(System.nanoTime(), studio.running());
         showActivity();
     }
@@ -286,6 +312,10 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
 
     private void tick() {
         Player p = designer;
+        if (p != null && !authorized(p)) {
+            exit(p);
+            return;
+        }
         if (p != null && p.getWorld() != world) {
             enter(p);
             return;
@@ -323,6 +353,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         boolean refresh = waiting.thinking() ? clock % 4 == 0 : studio != null && studio.busy() && clock % 10 == 0;
         if (p != null && (finished || refresh)) showActivity();
         if (finished || clock % (p == null ? 60 : 20) == 0) snapshot();
+        if (p != null && studio != null) studio.timelapse().tick();
     }
 
     @EventHandler
@@ -351,6 +382,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         if (p != designer) return;
         revision++;
         studio.pause();
+        studio.timelapse().stopPlayback(false);
         forwarding.put(world.getUID(), forward);
         finishWait();
         probe = null;
@@ -364,8 +396,12 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         snapshot();
     }
 
+    private boolean authorized(Player p) {
+        return p != null && owner.equals(p.getUniqueId()) && p.isOnline() && loggedIn.test(p);
+    }
+
     private void enter(Player p) {
-        if (!p.getUniqueId().equals(owner)) return;
+        if (!authorized(p)) return;
         World destination = p.getWorld();
         if (p == designer && destination == world) return;
         if (designer != null) exit(designer);
@@ -382,7 +418,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         forward = forwarding.getOrDefault(world.getUID(), getConfig().getBoolean("forward-chat", false));
         designer = p;
         Bukkit.getScheduler().runTaskLater(this, () -> {
-            if (designer != p || world != destination || p.getWorld() != destination) return;
+            if (designer != p || world != destination || p.getWorld() != destination || !authorized(p)) return;
             if (studioMode && !p.hasPlayedBefore()) lookout(p);
             say(messages.text("chat.welcome", messages.text(forward ? "chat.normal" : "chat.command")));
             say(messages.text("chat.shortcuts") + viewHint());
@@ -443,7 +479,7 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         event.setCancelled(true);
         String text = PlainTextComponentSerializer.plainText().serialize(event.originalMessage());
         Bukkit.getScheduler().runTask(this, () -> {
-            if (forward && p == designer && ticket == revision && p.getWorld() == world) handle(p, text);
+            if (forward && p == designer && ticket == revision && p.getWorld() == world && authorized(p)) handle(p, text);
         });
     }
 
@@ -499,12 +535,13 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                     finishWait();
                     showActivity();
                 }
+                case "timelapse", "timelaps", "tl" -> timelapseCommand(p, "");
                 case "start" -> {
                     require(!studio.busy(), "chat.busy");
                     finishWait();
                     long ticket = ++revision;
                     mailbox.loadDemo(plan -> {
-                        if (p != designer || revision != ticket) return;
+                        if (p != designer || revision != ticket || !authorized(p)) return;
                         try {
                             studio.start(plan, false, false);
                         } catch (RuntimeException e) {
@@ -514,6 +551,10 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                     }, this::say);
                 }
                 default -> {
+                    if (command.startsWith("timelapse ") || command.startsWith("timelaps ")) {
+                        timelapseCommand(p, text.substring(text.indexOf(' ') + 1));
+                        break;
+                    }
                     if (command.startsWith("size ") || command.startsWith("area ")
                             || command.startsWith("obszar ") || command.startsWith("rozmiar ")) {
                         studio.resize(command.substring(command.indexOf(' ') + 1).strip());
@@ -543,14 +584,74 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
         snapshot();
     }
 
+    private void timelapseCommand(Player p, String args) {
+        String raw = args.strip();
+        Timelapse tl = studio.timelapse();
+        if (raw.isEmpty()) {
+            say(messages.text("timelapse.info", messages.text(tl.enabled() ? "timelapse.recOn" : "timelapse.recOff"),
+                    tl.list().size()));
+            say(messages.text("timelapse.hint"));
+            return;
+        }
+        switch (raw.toLowerCase(Locale.ROOT)) {
+            case "on" -> {
+                timelapseEnabled = true;
+                for (Studio s : studios.values()) s.timelapse().setEnabled(true);
+                say(messages.text("timelapse.toggledOn"));
+            }
+            case "off" -> {
+                timelapseEnabled = false;
+                for (Studio s : studios.values()) s.timelapse().setEnabled(false);
+                say(messages.text("timelapse.toggledOff"));
+            }
+            case "stop" -> {
+                if (tl.playing()) tl.stopPlayback(true);
+                else say(messages.text("timelapse.notPlaying"));
+            }
+            case "list" -> {
+                List<Timeline.Snapshot> items = tl.list();
+                if (items.isEmpty()) say(messages.text("timelapse.none"));
+                else for (int i = 0; i < items.size(); i++) say(tl.labelLine(items.get(i), i + 1));
+            }
+            default -> {
+                boolean orbit = false;
+                Integer index = null, seconds = null;
+                for (String token : raw.split("\\s+")) {
+                    String lower = token.toLowerCase(Locale.ROOT);
+                    try {
+                        if (lower.equals("play") || lower.equals("odtworz") || lower.equals("odtwórz")) continue;
+                        if (lower.equals("orbit")) { orbit = true; continue; }
+                        if (token.startsWith("#")) { index = Integer.valueOf(token.substring(1)); continue; }
+                        if (seconds == null) { seconds = Integer.valueOf(token); continue; }
+                    } catch (NumberFormatException ignored) {
+                        throw new Messages.Problem("timelapse.args");
+                    }
+                    throw new Messages.Problem("timelapse.args");
+                }
+                require(!studio.busy(), "timelapse.busy");
+                tl.start(p, index, seconds == null ? 20 : seconds, orbit);
+            }
+        }
+    }
+
     private Map<String, Object> execute(Mailbox.Request request) {
         require(request.expires() > System.currentTimeMillis(), "error.expired");
         if (request.name().equals("check"))
             return Map.of("boot", mailbox.boot(), "serverId", mailbox.serverId(), "pluginVersion", getPluginMeta().getVersion());
         JsonObject args = request.args();
-        require(designer != null && designer.isOnline() && owner.equals(designer.getUniqueId()), "error.offline");
-        require(designer.getWorld() == world && worlds.accepts(world.getName()) && target().equals(request.target()),
-                "error.revision");
+        require(authorized(designer), "error.offline");
+        BuildTarget current = target(), incoming = request.target();
+        boolean sameSession = current.serverId().equals(incoming.serverId()) && current.boot().equals(incoming.boot())
+                && current.player().equals(incoming.player()) && current.playerUuid().equals(incoming.playerUuid())
+                && current.worldUuid().equals(incoming.worldUuid()) && current.origin().equals(incoming.origin())
+                && designer.getWorld() == world && worlds.accepts(world.getName());
+        boolean mutating = switch (request.name()) {
+            case "place", "plan", "preview", "control", "claim", "doctor" -> true;
+            case "holo" -> !"list".equals(args.get("action").getAsString());
+            default -> false;
+        };
+        require(sameSession && (!mutating || current.revision() == incoming.revision()), "error.revision");
+        if (!request.name().equals("claim")) waiting.pulse(System.nanoTime());
         if (request.name().equals("claim")) {
             return claims.claim(args.get("eventId").getAsString(), args.get("listener").getAsString(), revision,
                     System.currentTimeMillis());
@@ -591,7 +692,9 @@ public final class AuroraAiCraft extends JavaPlugin implements Listener {
                 designer.sendMessage(Component.text("✦ AI ", NamedTextColor.GOLD)
                         .append(Component.text(text, NamedTextColor.WHITE)));
                 lastAnswer = System.currentTimeMillis();
-                if (args.has("thinking") && args.get("thinking").getAsBoolean()) beginWait();
+                if (incoming.revision() != current.revision()) {
+                    // Late reply to an older message: show it without clearing a newer pending wait.
+                } else if (args.has("thinking") && args.get("thinking").getAsBoolean()) beginWait(true);
                 else if (waiting.afterBuild()) {
                     waiting.finish();
                     showActivity();

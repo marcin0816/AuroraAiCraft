@@ -29,7 +29,7 @@ class FeedbackClaimsTest {
         claims.build(NOW, 1);
         assertThrows(Messages.Problem.class, () -> claims.claim(ID, "A", 2, NOW));
         assertThrows(Messages.Problem.class, () -> claims.claim(ID, "", 1, NOW));
-        assertThrows(Messages.Problem.class, () -> claims.claim(ID, "A", 1, NOW + 120001));
+        assertThrows(Messages.Problem.class, () -> claims.claim(ID, "A", 1, NOW + 300001));
         claims.build(NOW + 10, 2);
         assertThrows(Messages.Problem.class, () -> claims.claim(ID, "A", 1, NOW + 11));
     }

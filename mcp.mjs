@@ -11,7 +11,7 @@ import readline from 'node:readline';
 const entry = fileURLToPath(import.meta.url);
 const here = path.dirname(entry);
 const windows = process.platform === 'win32';
-const version = '1.3.2';
+const version = '1.3.3';
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const json = (file, value) => {
     const tmp = file + '.' + randomUUID() + '.tmp';
@@ -175,7 +175,8 @@ async function relay(id) {
         const meta = value && JSON.parse(value).result?._meta;
         const bridge = meta?.['io.modelcontextprotocol/serverInfo']?.version;
         // Keep saved relays working during a staged upgrade.
-        const compatible = bridge === version || (p.bridgeVersion === '1.3.1' && bridge === '1.3.1') ||
+        const compatible = bridge === version || (p.bridgeVersion === '1.3.2' && bridge === '1.3.2') ||
+            (p.bridgeVersion === '1.3.1' && bridge === '1.3.1') ||
             (!p.bridgeVersion && bridge === '1.3.0');
         if (meta?.['auroraaicraft/serverId'] !== id || !compatible ||
             meta['auroraaicraft/dir'] !== path.posix.resolve(p.dir))
@@ -494,6 +495,7 @@ const notify = (id, kind, fields) => send({
 });
 const subscriptions = new Map();
 let connected = false;
+let unsubscribedSince = 0;
 const client = randomUUID();
 const cursorFile = dir('feedback-cursor.json');
 const eventFiles = () => fs.readdirSync(dir('events')).filter(n => /^\d{13,16}\.json$/.test(n))
@@ -535,14 +537,21 @@ function deliver() {
     }
 }
 
-function heartbeat() {
+function heartbeat(forceUnsubscribed = false) {
     if (!connected) return;
     const subscribed = subscriptions.size > 0;
+    const now = Date.now();
+    if (subscribed || forceUnsubscribed) unsubscribedSince = 0;
+    else if (!unsubscribedSince) unsubscribedSince = now;
     const state = studioState();
-    const info = {time:Date.now(), boot:state?.boot, client, profile, version, subscribed};
+    const info = {time:now, boot:state?.boot, client, profile, version, subscribed};
     json(dir('bridge.json'), info);
     const file = dir('listener.json');
-    if (subscribed || (fs.existsSync(file) && read(file).client === client)) json(file, info);
+    if (subscribed || forceUnsubscribed || (fs.existsSync(file) && read(file).client === client)) {
+        // Event streams restart on OpenCode retries; ignore an unsubscribe gap shorter than 4 s.
+        const grace = !subscribed && !forceUnsubscribed && unsubscribedSince && now - unsubscribedSince < 4000;
+        json(file, grace ? {...info, subscribed: true} : info);
+    }
 }
 
 function pulse() {
@@ -565,13 +574,16 @@ const timer = setInterval(() => {
     } catch (e) {
         log(e)
     }
-}, 10000);
+}, 5000);
 const pending = new Map();
 
 function finish(key) {
     const p = pending.get(key);
-    if (!p) return;
     const file = dir('replies', key + '.json');
+    if (!p) {
+        if (fs.existsSync(file)) fs.rmSync(file, {force: true});
+        return;
+    }
     if (!fs.existsSync(file)) return;
     const value = read(file);
     pending.delete(key);
@@ -640,10 +652,17 @@ function call(name, args) {
     if (!live) throw Error(pl ? 'Sprawdź Paper, plugin: on, owner-uuid i STUDIO_DIR.' : 'Check Paper, plugin: on, owner-uuid and STUDIO_DIR.');
     const {guard, ...payload} = args;
     const {serverId, boot, revision, player, playerUuid, worldUuid, origin} = state;
-    if (name !== 'check' && (!state.online || !guard || guard !== state.guard || !serverId || !playerUuid || !worldUuid))
+    const relaxed = name === 'say' || name === 'scan' || (name === 'holo' && payload.action === 'list');
+    const guardRevision = typeof guard === 'string' && boot && guard.startsWith(boot + ':')
+        ? Number(guard.slice(boot.length + 1)) : NaN;
+    const validGuard = relaxed
+        ? Number.isSafeInteger(guardRevision) && guardRevision >= 0 && guardRevision <= revision
+        : guard === state.guard;
+    if (name !== 'check' && (!state.online || !validGuard || !serverId || !playerUuid || !worldUuid))
         throw Error(pl ? 'Nieaktualny kontekst. Sprawdź uwagę i status.' : 'Stale context. Check feedback and status.');
     if (name === 'upload') return upload(payload, guard);
-    const target = {serverId, boot, revision, player, playerUuid, worldUuid, origin};
+    const target = {serverId, boot, revision: relaxed ? guardRevision : revision,
+        player, playerUuid, worldUuid, origin};
     const id = randomUUID();
     return new Promise((resolve, reject) => {
         const request = dir('requests', id + '.json');
@@ -657,10 +676,10 @@ function call(name, args) {
             if (!pending.delete(id)) return;
             fs.rmSync(request, {force: true});
             reject(Error(pl ? 'Brak odpowiedzi Paper; przed ponowieniem sprawdź status.' : 'No reply from Paper. Check status before retrying.'));
-        }, 9000);
+        }, 25000);
         pending.set(id, {resolve, reject, timer: timeout});
         try {
-            json(request, {boot, target, expires: Date.now() + 7000, name, args:payload})
+            json(request, {boot, target, expires: Date.now() + 20000, name, args:payload})
         } catch (e) {
             clearTimeout(timeout);
             pending.delete(id);
@@ -709,7 +728,7 @@ async function handle({method, params = {}, id}) {
             const cursor = cursorFor(params);
             checkpoint(cursor);
             subscriptions.set(id, {cursor, since: Date.now() - Math.min(params.maxAgeMs ?? 3600000, 3600000)});
-            notify(id, 'active', {cursor, truncated: false, heartbeatMs: 10000});
+            notify(id, 'active', {cursor, truncated: false, heartbeatMs: 15000});
             return pulse();
         }
         default:
@@ -727,7 +746,7 @@ io.on('line', line => {
 });
 io.on('close', () => {
     subscriptions.clear();
-    try { heartbeat() } catch (e) { log(e); }
+    try { heartbeat(true) } catch (e) { log(e); }
     clearInterval(timer);
     changed.close();
     replies.close()

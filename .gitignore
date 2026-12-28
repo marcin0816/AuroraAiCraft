@@ -6,6 +6,7 @@ out/
 opencode.json*
 .opencode/
 __pycache__/
+/logs/
 .env*
 server/
 plugins/

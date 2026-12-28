@@ -12,6 +12,9 @@ language: auto
 # UUID of the one authorized player. Blank disables the bridge.
 # UUID jednego uprawnionego gracza. Puste pole wyłącza połączenie.
 owner-uuid: ''
+# Require AuthMe login in addition to the owner UUID. Required for networked offline-mode servers.
+# Wymagaj logowania AuthMe oprócz UUID właściciela. Wymagane w trybie offline poza 127.0.0.1.
+require-authme: false
 # auto follows the authorized player. A world name locks the plugin to that world.
 # auto podąża za uprawnionym graczem. Nazwa świata ogranicza plugin do tego świata.
 world: auto
@@ -27,6 +30,9 @@ center-z: 0
 # Wysokość gruntu. W planach 0 = powierzchnia, 1 = pierwszy blok nad nią.
 floor-y: 63
 blocks-per-tick: 12
+# Record build timelapses for packet-only playback via /ai timelapse. The world is not changed during playback.
+# Nagrywaj timelapsy budowy do odtwarzania pakietami przez /ai timelapse. Odtwarzanie nie zmienia świata.
+timelapse: true
 # Ordinary owner chat in the studio becomes feedback. /ai <text> works in either mode.
 # Przekazuj zwykły czat gracza w pracowni. /ai <tekst> działa w obu trybach.
 forward-chat: false

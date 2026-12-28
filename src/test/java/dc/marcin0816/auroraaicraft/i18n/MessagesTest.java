@@ -88,7 +88,8 @@ class MessagesTest {
         assertNotEquals(pending.display(start, pl), pending.display(start + 450_000_000L, pl));
         assertTrue(pending.display(start + TimeUnit.SECONDS.toNanos(18), new Messages("en")).contains("18 s"));
         assertNull(pending.expiration(start + TimeUnit.SECONDS.toNanos(299), true));
-        assertEquals("wait.lost", pending.expiration(start, false));
-        assertEquals("wait.timeout", pending.expiration(start + TimeUnit.MINUTES.toNanos(5), true));
+        assertNull(pending.expiration(start, false));
+        assertEquals("wait.lost", pending.expiration(start + TimeUnit.SECONDS.toNanos(60), false));
+        assertEquals("wait.timeout", pending.expiration(start + TimeUnit.MINUTES.toNanos(10), true));
     }
 }

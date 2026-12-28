@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.3](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.3) - 2026-12-28
+
+- **Build timelapses (`/ai timelapse`):** Aurora records block placements automatically during builds and corrections, compresses AI thinking pauses, and saves the last 12 clips per world as GZIP JSON in `timelapses/<world>/`. `/ai timelapse` replays a clip using packets visible only to you (with optional `orbit` camera, custom duration 2–120 s and `list`/`stop`/`on`/`off`), restoring your real view afterwards without ever modifying the world or touching `undo`. Toggle recording with `timelapse: true` in `config.yml`.
+- **Reliable thinking indicator and connection handling:** Interim `say(thinking: true)`, tool calls and `scan`/`preview` now count as AI activity, with a 10-minute silence limit instead of a 5-minute total cap. `wait.lost` requires 60 seconds of continuous listener loss instead of one tick, and an incoming `say(thinking: true)` always reactivates the indicator. The bridge keeps `listener.json` subscription through stream-restart gaps up to 4 s (Paper also keeps subscription state for 25 s while `bridge.json` stays alive) and sends event-stream heartbeats every 5 s with `heartbeatMs: 15000`.
+- **Resilient replies and longer bridge timeouts:** `say`, `scan` and `holo list` accept an older revision from the same `boot`, so a new player message cannot discard an in-flight answer or interrupt read-only checks. Late answers do not clear a newer pending indicator. Bridge request timeout increased to 25 s (`expires` 20 s) with late-reply cleanup, and feedback claims and queued-event max age increased from 120 s to 300 s. Standalone `mcp.mjs` 1.3.2 relay compatibility is preserved during staged upgrades.
+- **AuthMe and offline-mode servers:** Optional AuthMe API v3 integration (`require-authme: true`). When enabled, access requires the owner UUID plus an active AuthMe login on that exact connection; logging out, quitting or disabling AuthMe stops the session and build. Offline-mode servers bound outside `127.0.0.1` must use AuthMe. Soft dependency declared in `paper-plugin.yml`.
+- Verified with 73 Java tests and 16 Node tests.
+
 ## [1.3.2](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.2) - 2026-12-26
 
 - Group Java classes and tests by responsibility: build, config, feedback, i18n and model. The Paper entry point is unchanged.

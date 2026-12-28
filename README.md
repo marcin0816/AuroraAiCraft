@@ -3,8 +3,8 @@
 <h1 align="center">AuroraAiCraft</h1>
 
 <p align="center">
-  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.2/AuroraAiCraft-1.3.2.jar">Download JAR 1.3.2</a></strong> &nbsp;|&nbsp;
-  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.2/AuroraAiCraft-1.3.2.zip">ZIP package</a> &nbsp;|&nbsp;
+  <strong><a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.3/AuroraAiCraft-1.3.3.jar">Download JAR 1.3.3</a></strong> &nbsp;|&nbsp;
+  <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.3.3/AuroraAiCraft-1.3.3.zip">ZIP package</a> &nbsp;|&nbsp;
   <a href="#installation">How to use</a> &nbsp;|&nbsp;
   <a href="CHANGELOG.md">What's new</a> &nbsp;|&nbsp;
   <a href="https://github.com/marcin0816/AuroraAiCraft/releases/download/v1.2.1/AuroraAiCraft-1.2.1.jar">Older JAR (1.2.1)</a>
@@ -37,14 +37,14 @@
 
 ![A player types a prompt, the AI thinks, then builds Aurora](docs/demo-en.gif)
 
-For the server, install **JAR 1.3.2**. The ZIP package also includes `mcp.mjs`, `automation/feedback.js`, a sample configuration and setup guides in English and Polish. [Release notes and SHA-256 checksums](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.2).
+For the server, install **JAR 1.3.3**. The ZIP package also includes `mcp.mjs`, `automation/feedback.js`, a sample configuration and setup guides in English and Polish. [Release notes and SHA-256 checksums](https://github.com/marcin0816/AuroraAiCraft/releases/tag/v1.3.3).
 
 ## Requirements
 
 - **Paper for Minecraft Java Edition**: **1.21.4–1.21.11** with Java **21**, or **26.x** with Java **25**. One JAR for both series. Tested with 1.21.4, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.1. The [Paper catalog](https://fill.papermc.io/v3/projects/paper) goes from 1.21 to 26.1; there is no 1.24.x series.
 - **Node.js 22.22.1 or 24** for `mcp.mjs`. No npm packages needed.
 - **OpenCode V2** with MCP support; live chat also needs MCP Events and automation support.
-- Additional server plugins: **none**. WorldEdit, RCON, extra ports and API keys are not required.
+- Online mode requires no additional plugins. Outside `127.0.0.1`, `online-mode=false` requires AuthMe with API v3 and `require-authme: true`.
 
 ## Language
 
@@ -52,8 +52,8 @@ The plugin automatically selects Polish or English from the Minecraft client lan
 
 ## Installation
 
-1. Stop Paper, put `AuroraAiCraft-1.3.2.jar` in `plugins/` and start the server. Paper extracts [`config.yml`](src/main/resources/config.yml), `mcp.mjs`, `automation/feedback.js` and the [demo](src/main/resources/plans/aurora.json) to `plugins/AuroraAiCraft/`. A blank `owner-uuid` disables the plugin on first start. This is expected.
-2. Join with `online-mode=true`. Look up your player name in Paper's `usercache.json`. Stop the server and enter the corresponding UUID in `owner-uuid`. Set `world` to the name of a test world, or use `auto` with a restricted `allowed-worlds` list. Set `floor-y` to the Y of the ground **block**. See [studio settings](#studio-settings).
+1. Stop Paper, put `AuroraAiCraft-1.3.3.jar` in `plugins/` and start the server. Paper extracts [`config.yml`](src/main/resources/config.yml), `mcp.mjs`, `automation/feedback.js` and the [demo](src/main/resources/plans/aurora.json) to `plugins/AuroraAiCraft/`. A blank `owner-uuid` disables the plugin on first start. This is expected.
+2. Join with `online-mode=true` or configure AuthMe as described below. Look up your player name in Paper's `usercache.json`. Stop the server and enter the corresponding UUID in `owner-uuid`. Set `world` to the name of a test world, or use `auto` with a restricted `allowed-worlds` list. Set `floor-y` to the Y of the ground **block**. See [studio settings](#studio-settings).
 3. Start Paper again. Look for `Studio ready` or `Pracownia gotowa` in the console. Try `/ai status` in game. Optional: `/ai start` builds the Aurora demo even without an assistant. Reserve X −27…27, Z −25…32 and Y −1…30 relative to the centre.
 4. Choose [local setup](#local-setup) or [SSH](#over-ssh). Run the following `node` commands **on the OpenCode machine**. Then enable [live chat](#live-chat).
 
@@ -93,7 +93,7 @@ opencode mcp list
 
    **Regular SSH** with shell and mailbox access: replace the first command with `node mcp.mjs --install --mode ssh --host paper-nas --dir /srv/paper/plugins/AuroraAiCraft --node /usr/bin/node`. Answer `no` to the forced command question. See [connection profiles](#connection-profiles).
 
-**Expected in both modes:** `--check` reports `live: true`, matching `bridge` and `plugin` versions (`1.3.2`) and the intended `serverId`. `opencode mcp list` shows `spawnstudio` connected. `listener: false` is normal before enabling live chat. With `world: auto`, coordinates appear when the owner joins. On failure check `plugin: on`, UUID, Paper logs, paths and permissions. Add `--dry-run` to preview installation without connecting or writing.
+**Expected in both modes:** `--check` reports `live: true`, matching `bridge` and `plugin` versions (`1.3.3`) and the intended `serverId`. `opencode mcp list` shows `spawnstudio` connected. `listener: false` is normal before enabling live chat. With `world: auto`, coordinates appear when the owner joins. On failure check `plugin: on`, UUID, Paper logs, paths and permissions. Add `--dry-run` to preview installation without connecting or writing.
 
 <details>
 <summary>Setting up a dedicated MCP-only key on Linux</summary>
@@ -114,7 +114,7 @@ Use mode `0700` for `.ssh` and `0600` for `authorized_keys`. For a separate `min
 
 1. Finish or cancel pending work, pause the existing automation, stop Paper and back up the worlds, JAR, plugin folder and separate SSH script. Keep only the new JAR in `plugins/`.
 2. Keep `config.yml`, `plans/`, `server-id` and `feedback-cursor.json`. Existing settings are preserved. Missing keys mean `plugin: on` and a 257×257 area. Add `build-size: 200` for a permanent 200×200 limit. The plugin refreshes recognized, unmodified `mcp.mjs` versions through 1.3.1 on startup. Merge custom changes manually.
-3. Update **every standalone copy** of `mcp.mjs`, including the one invoked by the NAS forced command. Replace read-only files as an administrator, preserving ownership, group and SSH restrictions. Start Paper. Run `--install` and `--check` with the new bridge, then reconnect `spawnstudio`. Both versions must be `1.3.2`.
+3. Update **every standalone copy** of `mcp.mjs`, including the one invoked by the NAS forced command. Replace read-only files as an administrator, preserving ownership, group and SSH restrictions. Start Paper. Run `--install` and `--check` with the new bridge, then reconnect `spawnstudio`. Both versions must be `1.3.3`.
 4. Replace the old action in the same subscription using the template below. Resume it and run `/ai doctor`. On rollback, stop Paper and restore the matching JAR, scripts, profile and automation together.
 
 ### Live chat
@@ -125,13 +125,13 @@ In an OpenCode session with MCP Events and automation support, send:
 
 > Check `spawnstudio.status`. Use exactly one event automation for server `spawnstudio`, event `feedback`, with no expiration. Use the contents of [`automation/feedback.js`](automation/feedback.js) as the `code` action body, targeting this session. Update the existing action if present. Keep the last processed ID for this server. Remove any hardcoded world or origin filter.
 
-Version 1.3.2 requires the action with `claim`. Update or pause legacy actions stored in other OpenCode projects too. On the first shared, current event, Paper lets one watch handle it. A competing 1.3.2 watch automatically stops (`done: true`), keeping its history. A replay on the same watch, a stale message or `--check` leaves the active subscription running.
+Version 1.3.3 requires the action with `claim`. Update or pause legacy actions stored in other OpenCode projects too. On the first shared, current event, Paper lets one watch handle it. A competing 1.3.3 watch automatically stops (`done: true`), keeping its history. A replay on the same watch, a stale message or `--check` leaves the active subscription running.
 
 `/ai doctor` reports the profile, server ID, both versions, world, origin, heartbeat age, listener and last reply. With a subscription it sends a single-use test to the assistant. Only a matching `doctor` response within 60 seconds confirms the round trip. The test leaves blocks, jobs and undo untouched. A connection can exist without an active listener. Heartbeats expire after 25 seconds.
 
-On reconnect the client's cursor takes precedence over `feedback-cursor.json`. The action checks `status`, position and `notes`, skips duplicates and requests older than two minutes, and compares server, player, world UUID, origin, boot and revision. Pass the verified `guard` to all tools except `status`, `notes` and `check`. After an edit, use its returned guard for the next step. A mismatch or timeout calls for a fresh inspection. Never replay a build automatically.
+On reconnect the client's cursor takes precedence over `feedback-cursor.json`. The action checks `status`, position and `notes`, skips duplicates and requests older than five minutes, and compares server, player, world UUID, origin, boot and revision. Pass the verified `guard` to all tools except `status`, `notes` and `check`. After an edit, use its returned guard for the next step. `scan` and `say` also accept an older `revision` from the same `boot`, so a new player message never discards an answer. A mismatch or timeout calls for a fresh inspection. Never replay a build automatically.
 
-After you send feedback, **“AI is thinking…”** appears above the hotbar with an elapsed-seconds counter. Build progress replaces it during construction. After each `place` or `plan`, the indicator returns with a fresh timer until the assistant sends its final reply. A green **“✓ Done”** marks completion. Construction time does not count towards the five-minute reply timeout.
+After you send feedback, **“AI is thinking…”** appears above the hotbar with an elapsed-seconds counter. Build progress replaces it during construction. After each `place` or `plan`, the indicator returns with a fresh timer until the assistant sends its final reply. Interim messages and active tool calls from the assistant keep the wait alive, and brief listener subscription blips are tolerated (60-second grace), so the indicator no longer disappears mid-work. The no-reply timeout is 10 minutes of uninterrupted silence from the last sign of AI activity. A green **“✓ Done”** marks completion.
 
 ## Commands
 
@@ -150,6 +150,15 @@ After you send feedback, **“AI is thinking…”** appears above the hotbar wi
 | `/ai doctor` | Tests the connection, subscription and assistant response. |
 | `/ai approve` · `/ai reject` | Accepts or discards the current private preview. |
 | `/ai lang pl`, `/ai lang en`, `/ai lang auto` | Selects the plugin language. |
+| `/ai timelapse` · `/ai timelaps` | Plays the latest timelapse (20 s by default). Only you see it — the world is unchanged. |
+| `/ai timelapse 30` · `/ai timelapse orbit` · `/ai timelapse #2 15 orbit` | Plays in a chosen duration (2–120 s), with an orbiting camera, or recording `#2`. |
+| `/ai timelapse list` · `/ai timelapse stop` · `/ai timelapse on` · `/ai timelapse off` | Lists saved recordings, stops playback and toggles automatic recording. |
+
+### Build timelapses
+
+Aurora automatically records the build timeline while placing blocks for you (`timelapse: true` in `config.yml`). Recordings are stored in `plugins/AuroraAiCraft/timelapses/<world>/` as compressed GZIP JSON files, keeping the 12 latest per world. AI thinking pauses longer than 2 seconds are compressed to 0.25 s in the recording so the clip has no dead air.
+
+Once a build finishes, run **`/ai timelapse`**. The plugin briefly hides the built positions only on your client and replays the build step by step using block-change packets. The server world, containers, undo history and other players are never modified. When playback ends, on `/ai timelapse stop`, on leaving or on plugin disable, your normal view is restored. Add `orbit` for an aerial orbiting camera that returns you to your starting position. Recordings survive a server restart, and the GZIP JSON files can also be processed externally.
 
 With ordinary chat forwarding enabled, you can also type `stop`, `resume`, `undo` and feedback without `/ai`. Leaving the game or changing worlds pauses work. Use `/ai resume` after returning.
 
@@ -169,7 +178,8 @@ The assistant receives the message text, player name and UUID, world name and UU
 plugin: on            # off disables the entire plugin after restart
 build-size: 200       # 1–401 per side, e.g. 160x80
 language: auto         # auto | pl | en
-owner-uuid: ''        # UUID of one player on an online-mode server
+owner-uuid: ''        # owner's UUID on this server
+require-authme: false # true also requires AuthMe login
 world: auto           # or a fixed world name
 allowed-worlds: []    # empty permits all worlds selected by world
 world-origins: {}     # example: {island: [120, 71, -40]}
@@ -177,6 +187,7 @@ center-x: 0
 center-z: 0
 floor-y: 63           # surface block Y, not the player's feet
 blocks-per-tick: 12   # 1–150 cells per tick
+timelapse: true       # record build timelapses for /ai timelapse
 forward-chat: false   # only /ai by default
 studio-mode: false
 ```
@@ -187,7 +198,9 @@ studio-mode: false
 
 `auto` checks the owner's actual world on join, world change and `/ai`. Each loaded world has its own origin, queue and six undo entries in memory. Leaving pauses construction and undo. Returning requires `/ai resume`. Unloading a world or restarting clears its queue and undo. `center-x`, `floor-y`, `center-z` apply unless overridden in `world-origins`. Old plans keep their relative coordinates.
 
-`studio-mode: true` only affects a fixed creative world: clear day, stopped time, weather, random ticks and natural mob spawning, with a viewpoint on first join. Auto mode ignores it. Use `online-mode=true`; offline tests require `127.0.0.1`. Keep `events/`, `server-id` and `feedback-cursor.json` private. When cloning a server, give the clone a fresh identity and empty mailbox before connecting it.
+**AuthMe (source build):** register and secure the owner's account in AuthMe first. Use the UUID from this server and set `require-authme: true`. The plugin requires both a login event for the owner's current connection and confirmation from the AuthMe API. Logging out pauses building. After logging in again, use `/ai resume`. Aurora disables itself if AuthMe is unavailable in this mode. Offline tests without AuthMe still require `127.0.0.1`.
+
+`studio-mode: true` only affects a fixed creative world: clear day, stopped time, weather, random ticks and natural mob spawning, with a viewpoint on first join. Auto mode ignores it. Keep `events/`, `server-id` and `feedback-cursor.json` private. When cloning a server, give the clone a fresh identity and empty mailbox before connecting it.
 
 ### Connection profiles
 
@@ -268,7 +281,7 @@ mvn clean package
 node --test test/mcp.test.mjs
 ```
 
-Requires Maven and JDK 21 or newer. Output: `target/AuroraAiCraft-1.3.2.jar`. All world operations run on the Paper main thread.
+Requires Maven and JDK 21 or newer. Output: `target/AuroraAiCraft-1.3.3.jar`. All world operations run on the Paper main thread.
 
 ## License
 

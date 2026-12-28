@@ -30,6 +30,14 @@ public record WorldSettings(String world, Set<String> allowed, Origin fallback, 
         };
     }
 
+    public static boolean requireAuthMe(ConfigurationSection config, boolean onlineMode, String bindAddress) {
+        Object option = config.get("require-authme", false);
+        require(option instanceof Boolean, "config.authme");
+        boolean authMe = (boolean) option;
+        require(authMe || onlineMode || "127.0.0.1".equals(bindAddress), "config.online");
+        return authMe;
+    }
+
     public static WorldSettings read(ConfigurationSection config) {
         String world = config.getString("world", "auto").strip();
         require(!world.isBlank(), "config.world");

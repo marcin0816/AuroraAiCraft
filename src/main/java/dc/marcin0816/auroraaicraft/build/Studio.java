@@ -30,6 +30,7 @@ public final class Studio {
     private final Consumer<String> announce;
     private final Messages messages;
     private final Holograms holograms;
+    private final Timelapse timelapse;
     private final WorldSettings.Origin origin;
     private final BuildArea limit;
     private BuildArea area;
@@ -95,6 +96,7 @@ public final class Studio {
                     return;
                 }
                 target.setBlockData(next, BlockSpec.physics(next) || BlockSpec.physics(old));
+                timelapse.record(target.getX() - cx, target.getY() - floor, target.getZ() - cz, next.getAsString(true));
                 if (!repair && spec.tile()) {
                     try {
                         spec.initialize(target);
@@ -117,6 +119,7 @@ public final class Studio {
                 if (!before.equals(after)) {
                     neighbor.setBlockData(after, false);
                     record(new BlockChange(neighbor, before, after, null));
+                    timelapse.record(neighbor.getX() - cx, neighbor.getY() - floor, neighbor.getZ() - cz, after.getAsString(true));
                 }
             }
         }
@@ -146,7 +149,7 @@ public final class Studio {
     }
 
     public Studio(World world, WorldSettings.Origin origin, int speed, Messages messages, Consumer<String> announce,
-           Holograms holograms, BuildArea limit) {
+           Holograms holograms, BuildArea limit, Timelapse timelapse) {
         int cx = origin.x(), floor = origin.y(), cz = origin.z();
         require(floor >= world.getMinHeight() + 8 && floor < world.getMaxHeight() - 128, "config.floor");
         require(Math.abs((long) cx) <= 29_999_800 && Math.abs((long) cz) <= 29_999_800 &&
@@ -156,6 +159,7 @@ public final class Studio {
         this.area = this.limit = limit;
         this.messages = messages;
         this.holograms = holograms;
+        this.timelapse = timelapse;
         this.origin = origin;
         this.world = world;
         this.cx = cx;
@@ -178,6 +182,10 @@ public final class Studio {
 
     public List<Hologram> labels() {
         return holograms.list();
+    }
+
+    public Timelapse timelapse() {
+        return timelapse;
     }
 
     public BuildArea area() { return area; }
@@ -240,8 +248,10 @@ public final class Studio {
         require(undo == null, "undo.wait");
         require(jobs.isEmpty() || replace || (interrupt && paused && jobs.size() == 1), "build.busy");
         Run run = new Run(plan, history.peek()); // Validate the entire palette before replacing a pending plan.
+        boolean continuing = !jobs.isEmpty() && !replace;
         if (replace) jobs.clear();
         jobs.push(run);
+        timelapse.batchStarted(plan.label(), continuing);
         paused = false;
         announce.accept(messages.text("build.start", plan.label(), plan.size()));
     }
@@ -285,6 +295,7 @@ public final class Studio {
             }
             default -> throw new Messages.Problem("error.action");
         }
+        if (!busy()) timelapse.flush();
     }
 
     public void tick(boolean awaitingReply) {
@@ -308,6 +319,7 @@ public final class Studio {
             if (run.done == run.plan.size()) {
                 jobs.pop();
                 paused = !jobs.isEmpty();
+                if (jobs.isEmpty()) timelapse.flush();
                 String hint = paused ? " " + messages.text("build.continue")
                         : awaitingReply ? "" : " " + messages.text("build.feedback");
                 announce.accept(messages.text(awaitingReply ? "build.stageDone" : "build.done", run.plan.label())

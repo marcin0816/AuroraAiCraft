@@ -21,7 +21,7 @@ public final class FeedbackClaims {
 
     private Ticket build, doctor;
 
-    public void build(long id, long revision) { build = new Ticket(id, revision, 120_000); }
+    public void build(long id, long revision) { build = new Ticket(id, revision, 300_000); }
     public void doctor(long id, long revision) { doctor = new Ticket(id, revision, 60_000); }
 
     public Map<String, Object> claim(String event, String listener, long revision, long now) {

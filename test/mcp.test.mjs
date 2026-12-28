@@ -246,7 +246,10 @@ test('guarded tools reject stale or absent guards and expose the same toolset in
             if (['status','check','notes'].includes(tool.name)) continue;
             assert.ok(tool.inputSchema.required.includes('guard'));
             await client.call(tool.name,{},true);
-            await client.call(tool.name,{guard:'boot:41'},true);
+            if (tool.name === 'say' || tool.name === 'scan') {
+                await client.call(tool.name,{guard:'other:41'},true);
+                await client.call(tool.name,{guard:'boot:99'},true);
+            } else await client.call(tool.name,{guard:'boot:41'},true);
         }
     }
     for (const name of ['claim','doctor','holo','place','plan','preview','upload','say','scan','control']) assert.ok(names.has(name));
@@ -318,7 +321,8 @@ test('OpenCode action compares live identity, handles probes, and filters supers
     const ok = await run();
     assert.ok(ok.send.prompt.includes(context.guard));
     assert.equal(await run({state:ok.state}),undefined);
-    assert.equal((await run({now:input.now+121000})).send,undefined);
+    assert.ok((await run({now:input.now+121000})).send);
+    assert.equal((await run({now:input.now+301001})).send,undefined);
     for (const field of ['player','worldUuid','playerUuid','boot','serverId','guard','revision','origin','online','live'])
         assert.equal((await run({}, {...status,[field]:null})).send,undefined,field);
     assert.equal((await run({}, status, [{id,...data},{id:String(+id+1),...data}])).send,undefined);
@@ -356,4 +360,70 @@ test('two projects receive one prompt and only the competing feedback action ret
     assert.ok(!stale.done && !stale.send);
     spawnstudio.claim = async()=>{ throw Error('offline') };
     await assert.rejects(run(null),/offline/);
+});
+
+test('say and scan tolerate a superseded revision while world edits stay strict', {timeout:6000}, async t => {
+    const root = sandbox(t);
+    live(root);
+    const client = bridge(t,root);
+    const requests = path.join(root,'requests'), replies = path.join(root,'replies');
+    fs.mkdirSync(requests,{recursive:true});
+    fs.mkdirSync(replies,{recursive:true});
+    const respond = async () => {
+        for (let i=0;i<100;i++) {
+            const files = fs.readdirSync(requests).filter(f=>f.endsWith('.json'));
+            if (files.length) {
+                const file = path.join(requests, files[0]);
+                const body = JSON.parse(fs.readFileSync(file,'utf8'));
+                fs.rmSync(file,{force:true});
+                fs.writeFileSync(path.join(replies,files[0]), JSON.stringify({target:body.target}));
+                return body;
+            }
+            await new Promise(r=>setTimeout(r,20));
+        }
+        throw Error('No request written');
+    };
+    try {
+        const pendingSay = client.call('say',{guard:'boot:40',text:'Spóźniona odpowiedź'});
+        const req = await respond();
+        assert.equal(req.target.revision,40);
+        assert.equal(req.expires - Date.now() > 10000,true);
+        assert.equal((await pendingSay).target.revision,40);
+        const pendingScan = client.call('scan',{guard:'boot:41',x:0,y:0,z:0,dx:1,dy:1,dz:1});
+        assert.equal((await respond()).target.revision,41);
+        await pendingScan;
+        assert.match(await client.call('place',{guard:'boot:40',label:'x',cells:[[0,0,0,'stone']]},true),/Stale context/);
+        assert.match(await client.call('say',{guard:'boot:43',text:'x'},true),/Stale context/);
+        assert.match(await client.call('say',{guard:'other:40',text:'x'},true),/Stale context/);
+        assert.match(await client.call('holo',{guard:'boot:40',action:'remove',id:'a'},true),/Stale context/);
+        assert.deepEqual(fs.readdirSync(requests),[]);
+    } finally {
+        await client.close();
+    }
+});
+
+test('listener.json survives a brief unsubscribe and clears on stdio close', {timeout:6000}, async t => {
+    const root = sandbox(t);
+    live(root);
+    const child = spawn(process.execPath, [source], {env:{...process.env,STUDIO_DIR:root}});
+    const lines = createInterface({input:child.stdout})[Symbol.asyncIterator]();
+    const send = (id, method, params) => child.stdin.write(JSON.stringify({jsonrpc:'2.0', ...(id===undefined?{}:{id}), method, params}) + '\n');
+    const read = async () => JSON.parse((await lines.next()).value);
+    try {
+        send(1,'events/stream',{name:'feedback'});
+        const active = await read();
+        assert.equal(active.method,'notifications/events/active');
+        assert.equal(active.params.heartbeatMs,15000);
+        await read();
+        const readListener = () => JSON.parse(fs.readFileSync(path.join(root,'listener.json'),'utf8'));
+        assert.equal(readListener().subscribed,true);
+        send(undefined,'notifications/cancelled',{requestId:1});
+        await new Promise(r=>setTimeout(r,150));
+        assert.equal(readListener().subscribed,true);
+        child.stdin.end();
+        await new Promise(r=>child.once('close',r));
+        assert.equal(readListener().subscribed,false);
+    } finally {
+        if (child.exitCode === null && child.signalCode === null) child.kill();
+    }
 });

@@ -55,6 +55,7 @@ public final class Mailbox implements AutoCloseable {
     private final Gson gson = new Gson();
     private long lastEvent;
     private volatile Signal signal = new Signal("—", "—", 0, false);
+    private long lastListenerPulse;
 
     public Mailbox(Plugin plugin, Messages messages, BuildArea limit,
                    Function<Request, Map<String, Object>> execute) throws IOException {
@@ -183,36 +184,54 @@ public final class Mailbox implements AutoCloseable {
         if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, fn);
     }
 
-    private void heartbeat() throws IOException {
-        // A connected but unsubscribed second client must not mask a live subscriber.
-        for (String file : new String[]{"listener.json", "bridge.json"}) {
-            Path path = root.resolve(file);
-            if (!Files.isRegularFile(path) || Files.size(path) > 1024) continue;
-            try {
-                JsonObject pulse = read(path);
-                if (!pulse.has("boot") || !boot.equals(pulse.get("boot").getAsString())) continue;
-                long time = pulse.get("time").getAsLong();
-                if (time > System.currentTimeMillis() + 1000 || System.currentTimeMillis() - time >= 25_000) continue;
-                String version = pulse.get("version").getAsString();
-                String profile = pulse.get("profile").getAsString();
-                if (!version.matches("[0-9A-Za-z._-]{1,32}") || !profile.matches("[0-9A-Za-z._-]{1,48}")) continue;
-                boolean listening = file.equals("listener.json");
-                if (listening && !pulse.get("subscribed").getAsBoolean()) continue;
-                signal = new Signal(profile, version, time, listening);
-                return;
-            } catch (RuntimeException ignored) {
-                // Ignore legacy/incomplete heartbeats; never block request delivery on them.
-            }
+    void heartbeat() {
+        long now = System.currentTimeMillis();
+        JsonObject listener = readHeartbeat("listener.json", now);
+        JsonObject bridge = readHeartbeat("bridge.json", now);
+        if (listener != null && listener.get("subscribed").getAsBoolean()) {
+            lastListenerPulse = now;
+            signal = new Signal(profile(listener), version(listener), listener.get("time").getAsLong(), true);
+            return;
+        }
+        // A brief event-stream resubscribe must not clear the subscription immediately.
+        // bridge.json proves the bridge process is still alive while listener.json refreshes.
+        JsonObject source = bridge != null ? bridge : listener;
+        if (source != null) {
+            boolean subscribed = lastListenerPulse != 0 && now - lastListenerPulse < 25_000;
+            signal = new Signal(profile(source), version(source), source.get("time").getAsLong(), subscribed);
+            return;
         }
         if (signal.subscribed()) signal = new Signal(signal.profile(), signal.version(), signal.time(), false);
     }
 
-    private void receive() {
+    private JsonObject readHeartbeat(String file, long now) {
         try {
-            heartbeat();
-        } catch (IOException ignored) {
-            // A bridge can disconnect between stat and read. Last known signal still expires.
+            Path path = root.resolve(file);
+            if (!Files.isRegularFile(path) || Files.size(path) > 1024) return null;
+            JsonObject pulse = read(path);
+            if (!pulse.has("boot") || !boot.equals(pulse.get("boot").getAsString())) return null;
+            if (!pulse.has("subscribed") || !pulse.has("time")) return null;
+            long time = pulse.get("time").getAsLong();
+            if (time > now + 1000 || now - time >= 25_000) return null;
+            String version = version(pulse), profile = profile(pulse);
+            if (!version.matches("[0-9A-Za-z._-]{1,32}") || !profile.matches("[0-9A-Za-z._-]{1,48}")) return null;
+            return pulse;
+        } catch (Exception ignored) {
+            // A bridge can disconnect between stat and read; last known signal still expires.
+            return null;
         }
+    }
+
+    private static String profile(JsonObject pulse) {
+        return pulse.get("profile").getAsString();
+    }
+
+    private static String version(JsonObject pulse) {
+        return pulse.get("version").getAsString();
+    }
+
+    private void receive() {
+        heartbeat();
         try {
             try (var files = Files.newDirectoryStream(root.resolve("requests"), "*.json")) {
                 for (Path f : files) {
